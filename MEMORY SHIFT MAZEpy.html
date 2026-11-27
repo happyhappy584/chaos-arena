@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Memory Shift Maze</title>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+  <style>
+    body {
+      text-align: center;
+      font-family: Arial;
+      background: #f0f0f0;
+      margin: 0;
+      padding: 10px;
+    }
+    canvas {
+      background: white;
+      border: 2px solid black;
+      touch-action: none;
+    }
+    #game-area {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 15px;
+    }
+    #side-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px;
+      background: #fff;
+      border: 2px solid #333;
+      border-radius: 8px;
+      min-width: 160px;
+      text-align: left;
+      font-weight: bold;
+    }
+    #side-panel div {
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+    #controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .arrow-btn {
+      width: 70px;
+      height: 70px;
+      background: rgba(0,100,0,0.8);
+      border: 3px solid #006600;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      user-select: none;
+      color: white;
+    }
+    .arrow-row {
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+<h2>Memory Shift Maze</h2>
+<p id="info" style="font-weight: bold; text-transform: uppercase;">Score: 0 | Level: 1 | Time: 25 | HP: 120 | Coins: 0</p>
+<div id="game-area">
+  <canvas id="game" width="500" height="500"></canvas>
+  <div id="side-panel">
+    <div>Total Mission<br>Cleared = <span id="missionsCleared">0</span></div>
+    <div>Coins: <span id="coinsSide">0</span></div>
+  </div>
+</div>
+<div id="controls">
+  <div class="arrow-row">
+    <div class="arrow-btn" id="left">LEFT</div>
+    <div class="arrow-btn" id="up">UP</div>
+    <div class="arrow-btn" id="right">RIGHT</div>
+  </div>
+  <div class="arrow-btn" id="down">DOWN</div>
+</div>
+
+<script id="python-game-engine" type="text/python">
+import json
+import random
+
+ROWS = 10
+COLS = 10
+CELL = 50
+RESUME_COSTS = [15, 25, 40, 45]
+
+SKINS = [
+    {'color': '#FFFF00', 'x': 100, 'y': 260, 'w': 60, 'h': 60, 'label': 'YELLOW'},
+    {'color': '#FF0000', 'x': 200, 'y': 260, 'w': 60, 'h': 60, 'label': 'RED'},
+    {'color': '#800080', 'x': 300, 'y': 260, 'w': 60, 'h': 60, 'label': 'PURPLE'},
+    {'color': '#FF69B4', 'x': 400, 'y': 260, 'w': 60, 'h': 60, 'label': 'PINK'},
+]
+
+
+def get_timer_duration(current_level):
+    if current_level >= 21:
+        return 10
+    if current_level >= 16:
+        return 16
+    if current_level >= 11:
+        return 19
+    if current_level >= 6:
+        return 22
+    return 25
+
+
+def get_maze_change_interval(current_level):
+    if current_level >= 21:
+        return 3
+    if current_level >= 11:
+        return 4
+    return 5
+
+
+class MemoryShiftMazeEngine:
+    def __init__(self):
+        self.player = {'x': 0, 'y': 0}
+        self.exit = {'x': COLS - 1, 'y': ROWS - 1}
+        self.score = 0
+        self.level = 1
+        self.moves = 0
+        self.hp = 120
+        self.maze = []
+        self.time_left = 25
+        self.waiting_for_next_level = False
+        self.game_over = False
+        self.game_started = False
+        self.selected_skin = '#0000FF'
+        self.maze_key = None
+        self.coins = 0
+        self.missions_cleared = 0
+        self.resume_count = 0
+        self.game_over_reason = None
+        self.has_been_resumed = False
+        self.generate_maze()
+
+    def generate_maze(self):
+        self.maze = [
+            [1 if random.random() < 0.35 else 0 for _ in range(COLS)]
+            for _ in range(ROWS)
+        ]
+        self.maze[0][0] = 0
+        self.maze[ROWS - 1][COLS - 1] = 0
+
+    def place_key(self):
+        empty_cells = []
+        for i in range(ROWS):
+            for j in range(COLS):
+                if self.maze[i][j] == 0:
+                    dist = abs(j - self.player['x']) + abs(i - self.player['y'])
+                    if (
+                        dist >= 5
+                        and not (j == self.exit['x'] and i == self.exit['y'])
+                        and not (j == self.player['x'] and i == self.player['y'])
+                    ):
+                        empty_cells.append({'x': j, 'y': i})
+
+        if empty_cells:
+            self.maze_key = random.choice(empty_cells)
+        else:
+            fallback = []
+            for i in range(ROWS):
+                for j in range(COLS):
+                    if (
+                        self.maze[i][j] == 0
+                        and not (j == self.exit['x'] and i == self.exit['y'])
+                        and not (j == self.player['x'] and i == self.player['y'])
+                    ):
+                        fallback.append({'x': j, 'y': i})
+            self.maze_key = random.choice(fallback) if fallback else None
+
+        if self.maze_key is not None:
+            self.maze[self.maze_key['y']][self.maze_key['x']] = 0
+
+    def _reset_timer_value(self, custom_duration=None):
+        if isinstance(custom_duration, (int, float)):
+            self.time_left = int(custom_duration)
+        else:
+            self.time_left = get_timer_duration(self.level)
+
+    def tick_timer(self):
+        if not self.game_started or self.game_over or self.waiting_for_next_level:
+            return self.snapshot(timer_action=None, changed=False)
+        self.time_left -= 1
+        if self.time_left <= 0:
+            self.game_over = True
+            self.game_over_reason = 'time'
+            return self.snapshot(timer_action='stop', changed=True)
+        return self.snapshot(timer_action=None, changed=True)
+
+    def restart_game(self):
+        self.player = {'x': 0, 'y': 0}
+        self.exit = {'x': COLS - 1, 'y': ROWS - 1}
+        self.score = 0
+        self.level = 1
+        self.moves = 0
+        self.hp = 120
+        self.coins = 0
+        self.resume_count = 0
+        self.has_been_resumed = False
+        self.game_over_reason = None
+        self.maze_key = None
+        self.game_over = False
+        self.waiting_for_next_level = False
+        self.game_started = False
+        self.generate_maze()
+        return self.snapshot(timer_action='stop', changed=True)
+
+    def attempt_resume(self):
+        if self.resume_count >= len(RESUME_COSTS):
+            return self.snapshot(timer_action=None, changed=False)
+        cost = RESUME_COSTS[self.resume_count]
+        if self.coins < cost:
+            return self.snapshot(timer_action=None, changed=False)
+        self.coins -= cost
+        self.resume_count += 1
+        self.hp = 15
+        self.has_been_resumed = True
+        self.game_over = False
+        self.game_over_reason = None
+        self._reset_timer_value(15)
+        return self.snapshot(timer_action='start', changed=True)
+
+    def proceed_to_next_level(self):
+        if self.level >= 25:
+            self.missions_cleared += 1
+            self.level = 1
+            self.hp = 120
+            self.resume_count = 0
+            self.has_been_resumed = False
+            self.waiting_for_next_level = False
+            self.player = {'x': 0, 'y': 0}
+            self.generate_maze()
+            self.place_key()
+            self._reset_timer_value()
+            return self.snapshot(timer_action='start', changed=True)
+
+        self.waiting_for_next_level = False
+        self.player = {'x': 0, 'y': 0}
+        self.level += 1
+        self.score += 50
+        self.generate_maze()
+        self.place_key()
+        self._reset_timer_value()
+        return self.snapshot(timer_action='start', changed=True)
+
+    def check_key_pickup(self):
+        if (
+            self.maze_key is not None
+            and self.player['x'] == self.maze_key['x']
+            and self.player['y'] == self.maze_key['y']
+        ):
+            self.coins += 10
+            self.maze_key = None
+
+    def _apply_move_to(self, new_x, new_y):
+        if self.maze[new_y][new_x] == 0:
+            self.player['x'] = new_x
+            self.player['y'] = new_y
+            self.score += 10
+            self.check_key_pickup()
+        else:
+            self.hp -= 15
+            if self.hp <= 0:
+                self.hp = 0
+                self.game_over = True
+                self.game_over_reason = 'hp'
+                return self.snapshot(timer_action='stop', changed=True)
+
+        self.moves += 1
+        if self.moves % get_maze_change_interval(self.level) == 0:
+            self.generate_maze()
+            if self.maze_key is not None:
+                self.maze[self.maze_key['y']][self.maze_key['x']] = 0
+
+        if self.player['x'] == self.exit['x'] and self.player['y'] == self.exit['y']:
+            self.waiting_for_next_level = True
+            return self.snapshot(timer_action='stop', changed=True)
+
+        return self.snapshot(timer_action=None, changed=True)
+
+    def move_player(self, direction):
+        if not self.game_started or self.game_over or self.waiting_for_next_level:
+            return self.snapshot(timer_action=None, changed=False)
+
+        new_x = self.player['x']
+        new_y = self.player['y']
+        if direction == 'up':
+            new_y -= 1
+        elif direction == 'down':
+            new_y += 1
+        elif direction == 'left':
+            new_x -= 1
+        elif direction == 'right':
+            new_x += 1
+
+        if 0 <= new_x < COLS and 0 <= new_y < ROWS:
+            return self._apply_move_to(new_x, new_y)
+        return self.snapshot(timer_action=None, changed=False)
+
+    def shift_maze_only(self):
+        if not self.game_started or self.game_over or self.waiting_for_next_level:
+            return self.snapshot(timer_action=None, changed=False)
+        self.generate_maze()
+        if self.maze_key is not None:
+            self.maze[self.maze_key['y']][self.maze_key['x']] = 0
+        self.maze[self.player['y']][self.player['x']] = 0
+        return self.snapshot(timer_action=None, changed=True)
+
+    def get_touch_direction(self, x, y, canvas_w, canvas_h):
+        if y > canvas_h - 150:
+            return None
+        center_x = canvas_w / 2
+        center_y = canvas_h / 2
+        if abs(x - center_x) > abs(y - center_y):
+            return 'left' if x < center_x else 'right'
+        return 'up' if y < center_y else 'down'
+
+    def handle_canvas_click(self, x, y, canvas_w, canvas_h):
+        if not self.game_started:
+            for skin in SKINS:
+                if (
+                    skin['x'] <= x <= skin['x'] + skin['w']
+                    and skin['y'] <= y <= skin['y'] + skin['h']
+                ):
+                    self.selected_skin = skin['color']
+                    return self.snapshot(timer_action=None, changed=True)
+
+            if canvas_w / 2 - 80 <= x <= canvas_w / 2 + 80 and 380 <= y <= 430:
+                self.game_started = True
+                self.generate_maze()
+                self.place_key()
+                self._reset_timer_value()
+                return self.snapshot(timer_action='start', changed=True)
+            return self.snapshot(timer_action=None, changed=False)
+
+        if self.game_over:
+            can_offer_resume = (
+                self.game_over_reason == 'hp' and self.resume_count < len(RESUME_COSTS)
+            )
+            if can_offer_resume:
+                if canvas_w / 2 - 150 <= x <= canvas_w / 2 - 20 and 240 <= y <= 295:
+                    return self.attempt_resume()
+                if canvas_w / 2 + 20 <= x <= canvas_w / 2 + 150 and 240 <= y <= 295:
+                    return self.restart_game()
+            else:
+                if (
+                    canvas_w / 2 - 70 <= x <= canvas_w / 2 + 70
+                    and canvas_h / 2 <= y <= canvas_h / 2 + 50
+                ):
+                    return self.restart_game()
+            return self.snapshot(timer_action=None, changed=False)
+
+        if self.waiting_for_next_level:
+            return self.proceed_to_next_level()
+
+        direction = self.get_touch_direction(x, y, canvas_w, canvas_h)
+        if direction:
+            return self.move_player(direction)
+        return self.snapshot(timer_action=None, changed=False)
+
+    def handle_keydown(self, code, key):
+        if code == 'KeyR':
+            return self.restart_game()
+
+        if self.game_over and code == 'KeyY':
+            can_offer_resume = (
+                self.game_over_reason == 'hp' and self.resume_count < len(RESUME_COSTS)
+            )
+            if can_offer_resume:
+                return self.attempt_resume()
+            return self.snapshot(timer_action=None, changed=False)
+
+        if self.game_over or not self.game_started:
+            return self.snapshot(timer_action=None, changed=False)
+
+        if self.waiting_for_next_level and code == 'Space':
+            return self.proceed_to_next_level()
+
+        if self.waiting_for_next_level:
+            return self.snapshot(timer_action=None, changed=False)
+
+        if code == 'KeyM':
+            return self.shift_maze_only()
+
+        if key == 'ArrowUp':
+            return self.move_player('up')
+        if key == 'ArrowDown':
+            return self.move_player('down')
+        if key == 'ArrowLeft':
+            return self.move_player('left')
+        if key == 'ArrowRight':
+            return self.move_player('right')
+
+        return self.snapshot(timer_action=None, changed=False)
+
+    def snapshot(self, timer_action=None, changed=True):
+        can_offer_resume = (
+            self.game_over_reason == 'hp' and self.resume_count < len(RESUME_COSTS)
+        )
+        next_resume_cost = RESUME_COSTS[self.resume_count] if can_offer_resume else None
+        return {
+            'rows': ROWS,
+            'cols': COLS,
+            'cell': CELL,
+            'player': dict(self.player),
+            'exit': dict(self.exit),
+            'score': self.score,
+            'level': self.level,
+            'moves': self.moves,
+            'hp': self.hp,
+            'maze': [list(r) for r in self.maze],
+            'timeLeft': self.time_left,
+            'waitingForNextLevel': self.waiting_for_next_level,
+            'gameOver': self.game_over,
+            'gameStarted': self.game_started,
+            'selectedSkin': self.selected_skin,
+            'mazeKey': dict(self.maze_key) if self.maze_key is not None else None,
+            'coins': self.coins,
+            'missionsCleared': self.missions_cleared,
+            'resumeCount': self.resume_count,
+            'gameOverReason': self.game_over_reason,
+            'canOfferResume': can_offer_resume,
+            'nextResumeCost': next_resume_cost,
+            'skins': SKINS,
+            'timerAction': timer_action,
+            'changed': changed,
+        }
+
+
+engine = MemoryShiftMazeEngine()
+
+
+def py_get_snapshot():
+    return json.dumps(engine.snapshot())
+
+
+def py_tick_timer():
+    return json.dumps(engine.tick_timer())
+
+
+def py_handle_canvas_click(x, y, canvas_w, canvas_h):
+    return json.dumps(engine.handle_canvas_click(float(x), float(y), float(canvas_w), float(canvas_h)))
+
+
+def py_move_player(direction):
+    return json.dumps(engine.move_player(direction))
+
+
+def py_handle_keydown(code, key):
+    return json.dumps(engine.handle_keydown(code, key))
+</script>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let pyodide = null;
+let pyFns = null;
+let timer = null;
+
+function startBrowserTimer() {
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!pyFns) return;
+    const state = callPy('tickTimer');
+    handleStateResult(state);
+  }, 1000);
+}
+
+function stopBrowserTimer() {
+  clearInterval(timer);
+  timer = null;
+}
+
+function callPy(fnName, ...args) {
+  if (!pyFns || !pyFns[fnName]) {
+    throw new Error("Python backend is not initialized yet.");
+  }
+  return JSON.parse(pyFns[fnName](...args));
+}
+
+async function callPyAsync(fnName, ...args) {
+  await pyReadyPromise;
+  return callPy(fnName, ...args);
+}
+
+function handleStateResult(state) {
+  if (!state) return;
+  if (state.timerAction === 'start') {
+    startBrowserTimer();
+  } else if (state.timerAction === 'stop') {
+    stopBrowserTimer();
+  }
+  if (state.changed !== false) {
+    draw(state);
+  }
+}
+
+function updateSidePanel(state) {
+  const msEl = document.getElementById("missionsCleared");
+  const cEl = document.getElementById("coinsSide");
+  if (msEl) msEl.innerText = state.missionsCleared;
+  if (cEl) cEl.innerText = state.coins;
+}
+
+function draw(state) {
+  const rows = state.rows;
+  const cols = state.cols;
+  const cell = state.cell;
+  const player = state.player;
+  const exit = state.exit;
+  const maze = state.maze;
+  const mazeKey = state.mazeKey;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!state.gameStarted) {
+    ctx.fillStyle = "rgba(0,0,0,0.8)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 24px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("CONTROLS", canvas.width / 2, 80);
+    ctx.font = "20px Arial";
+    ctx.fillText("Space to play next level", canvas.width / 2, 120);
+    ctx.fillText("R to restart game", canvas.width / 2, 150);
+    ctx.fillText("Arrow keys to move", canvas.width / 2, 180);
+    ctx.fillText("CHOOSE YOUR SKIN (FREE)", canvas.width / 2, 230);
+
+    state.skins.forEach(skin => {
+      ctx.fillStyle = state.selectedSkin === skin.color ? "#FFD700" : skin.color;
+      ctx.fillRect(skin.x, skin.y, 60, 60);
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(skin.x, skin.y, 60, 60);
+      ctx.fillStyle = "white";
+      ctx.font = "14px Arial";
+      ctx.fillText(skin.label, skin.x + 30, skin.y + 85);
+    });
+
+    ctx.fillStyle = "darkgreen";
+    ctx.fillRect(canvas.width / 2 - 80, 380, 160, 50);
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(canvas.width / 2 - 80, 380, 160, 50);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText("START GAME", canvas.width / 2, 410);
+    ctx.textAlign = "left";
+    updateSidePanel(state);
+    return;
+  }
+
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      ctx.fillStyle = maze[i][j] === 1 ? "gray" : "white";
+      ctx.fillRect(j * cell, i * cell, cell, cell);
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(j * cell, i * cell, cell, cell);
+    }
+  }
+
+  if (mazeKey) {
+    const kx = mazeKey.x * cell + cell / 2;
+    const ky = mazeKey.y * cell + cell / 2;
+    ctx.fillStyle = "#FFD700";
+    ctx.strokeStyle = "#B8860B";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(kx - 8, ky, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(kx - 4, ky - 3, 18, 6);
+    ctx.strokeRect(kx - 4, ky - 3, 18, 6);
+    ctx.fillRect(kx + 8, ky + 3, 4, 6);
+    ctx.strokeRect(kx + 8, ky + 3, 4, 6);
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(kx - 8, ky, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = state.selectedSkin;
+  ctx.fillRect(player.x * cell, player.y * cell, cell, cell);
+  ctx.fillStyle = "green";
+  ctx.fillRect(exit.x * cell, exit.y * cell, cell, cell);
+
+  if (state.gameOver) {
+    ctx.fillStyle = "rgba(0,0,0,0.75)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 38px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("GAME OVER!", canvas.width / 2, 90);
+
+    if (state.canOfferResume) {
+      const cost = state.nextResumeCost;
+      const canAfford = state.coins >= cost;
+      ctx.fillStyle = "#FF2222";
+      ctx.font = "bold 22px Arial";
+      ctx.fillText("Do you want to resume with", canvas.width / 2, 150);
+      ctx.fillText(cost + " coins ?", canvas.width / 2, 180);
+      ctx.fillStyle = "#FFD700";
+      ctx.font = "bold 18px Arial";
+      ctx.fillText("Your Coins: " + state.coins, canvas.width / 2, 215);
+      ctx.fillStyle = canAfford ? "#006400" : "#555";
+      ctx.fillRect(canvas.width / 2 - 150, 240, 130, 55);
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(canvas.width / 2 - 150, 240, 130, 55);
+      ctx.fillStyle = "white";
+      ctx.font = "bold 20px Arial";
+      ctx.fillText("RESUME", canvas.width / 2 - 85, 275);
+      ctx.fillStyle = "#8B0000";
+      ctx.fillRect(canvas.width / 2 + 20, 240, 130, 55);
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(canvas.width / 2 + 20, 240, 130, 55);
+      ctx.fillStyle = "white";
+      ctx.font = "bold 20px Arial";
+      ctx.fillText("RESTART", canvas.width / 2 + 85, 275);
+      if (!canAfford) {
+        ctx.fillStyle = "#FF6666";
+        ctx.font = "16px Arial";
+        ctx.fillText("Not enough coins for resume", canvas.width / 2, 325);
+      }
+      ctx.fillStyle = "white";
+      ctx.font = "16px Arial";
+      ctx.fillText("Press Y to resume | R to restart", canvas.width / 2, 360);
+    } else {
+      ctx.fillStyle = "darkgreen";
+      ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2, 140, 50);
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(canvas.width / 2 - 70, canvas.height / 2, 140, 50);
+      ctx.fillStyle = "white";
+      ctx.font = "bold 22px Arial";
+      ctx.fillText("RESTART", canvas.width / 2, canvas.height / 2 + 32);
+      ctx.font = "18px Arial";
+      ctx.fillText("Press R to restart", canvas.width / 2, canvas.height / 2 + 70);
+    }
+    ctx.textAlign = "left";
+    updateSidePanel(state);
+    return;
+  }
+
+  if (state.waitingForNextLevel) {
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "white";
+    ctx.font = "28px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("LEVEL CLEARED!", canvas.width / 2, canvas.height / 2 - 40);
+    ctx.font = "20px Arial";
+    ctx.fillText("Tap screen or SPACE to continue", canvas.width / 2, canvas.height / 2 + 10);
+    ctx.textAlign = "left";
+    updateSidePanel(state);
+    return;
+  }
+
+  document.getElementById("info").innerText =
+    "Score: " + state.score + " | Level: " + state.level + " | Time: " + state.timeLeft + " | HP: " + Math.max(0, state.hp) + " | Coins: " + state.coins;
+  updateSidePanel(state);
+}
+
+// Initial paint before Pyodide finishes downloading
+draw({
+  rows: 10,
+  cols: 10,
+  cell: 50,
+  player: { x: 0, y: 0 },
+  exit: { x: 9, y: 9 },
+  score: 0,
+  level: 1,
+  hp: 120,
+  maze: [],
+  timeLeft: 25,
+  waitingForNextLevel: false,
+  gameOver: false,
+  gameStarted: false,
+  selectedSkin: '#0000FF',
+  mazeKey: null,
+  coins: 0,
+  missionsCleared: 0,
+  canOfferResume: false,
+  nextResumeCost: null,
+  skins: [
+    { color: '#FFFF00', x: 100, y: 260, label: 'YELLOW' },
+    { color: '#FF0000', x: 200, y: 260, label: 'RED' },
+    { color: '#800080', x: 300, y: 260, label: 'PURPLE' },
+    { color: '#FF69B4', x: 400, y: 260, label: 'PINK' }
+  ]
+});
+
+async function initPyodideRuntime() {
+  if (typeof window.loadPyodide !== 'function') {
+    throw new Error("Pyodide runtime failed to load.");
+  }
+  pyodide = await window.loadPyodide();
+  const pyCode = document.getElementById("python-game-engine").textContent;
+  await pyodide.runPythonAsync(pyCode);
+
+  pyFns = {
+    getSnapshot: pyodide.globals.get("py_get_snapshot"),
+    tickTimer: pyodide.globals.get("py_tick_timer"),
+    handleCanvasClick: pyodide.globals.get("py_handle_canvas_click"),
+    movePlayer: pyodide.globals.get("py_move_player"),
+    handleKeydown: pyodide.globals.get("py_handle_keydown")
+  };
+
+  const initState = callPy("getSnapshot");
+  draw(initState);
+  window.__pyReady = true;
+  document.body.dataset.pyReady = "true";
+  return initState;
+}
+
+const pyReadyPromise = initPyodideRuntime().catch((err) => {
+  console.error("Pyodide initialization error:", err);
+  return null;
+});
+
+canvas.addEventListener("click", async function(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const state = await callPyAsync("handleCanvasClick", x, y, canvas.width, canvas.height);
+  handleStateResult(state);
+});
+
+canvas.addEventListener("touchstart", function(e) {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const mouseEvent = new MouseEvent("click", {
+    clientX: touch.clientX,
+    clientY: touch.clientY
+  });
+  canvas.dispatchEvent(mouseEvent);
+});
+
+document.getElementById("left").addEventListener("click", async (e) => {
+  e.preventDefault();
+  handleStateResult(await callPyAsync("movePlayer", "left"));
+});
+document.getElementById("right").addEventListener("click", async (e) => {
+  e.preventDefault();
+  handleStateResult(await callPyAsync("movePlayer", "right"));
+});
+document.getElementById("up").addEventListener("click", async (e) => {
+  e.preventDefault();
+  handleStateResult(await callPyAsync("movePlayer", "up"));
+});
+document.getElementById("down").addEventListener("click", async (e) => {
+  e.preventDefault();
+  handleStateResult(await callPyAsync("movePlayer", "down"));
+});
+
+document.addEventListener("keydown", async function(e) {
+  if (e.code === "Space") {
+    const snap = pyFns ? callPy("getSnapshot") : null;
+    if (snap && snap.gameStarted && !snap.gameOver && snap.waitingForNextLevel) {
+      e.preventDefault();
+    }
+  }
+  const state = await callPyAsync("handleKeydown", e.code || "", e.key || "");
+  handleStateResult(state);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,2055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Memory Master — Neon Brain Challenge</title>
+<meta name="description" content="MEMORY MASTER: a neon brain-training memory game. 5 modes, 4 difficulties, combos, achievements. Powered by Python in the browser." />
+<meta name="theme-color" content="#04060E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304060E'/%3E%3Ctext x='32' y='44' font-size='32' text-anchor='middle'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E" />
+<style>
+/* ================= MEMORY MASTER — neon arcade design system ================= */
+:root{
+  --void:#04060E; --navy:#090E20; --panel:#0E162E; --glass:rgba(14,22,46,.78);
+  --cyan:#00F0FF; --purple:#B026FF; --magenta:#FF007F; --lime:#39FF14; --amber:#FFB800; --red:#FF3366;
+  --text:#F0F4FF; --muted:#8A99AD; --bdim:rgba(0,240,255,.15); --bglow:rgba(0,240,255,.5);
+  --head:'Trebuchet MS','Segoe UI',system-ui,sans-serif;
+  --mono:ui-monospace,'Cascadia Mono','SF Mono',Consolas,Menlo,monospace;
+  --ease-pop:cubic-bezier(.34,1.56,.64,1); --ease-glide:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:radial-gradient(circle at 50% 18%,rgba(176,38,255,.16),transparent 60%),
+             radial-gradient(circle at 85% 90%,rgba(0,240,255,.10),transparent 55%),
+             linear-gradient(180deg,#060814,#0B1021 60%,#04060E);
+  color:var(--text); font-family:var(--head); min-height:100vh; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:8px}
+::selection{background:rgba(0,240,255,.3)}
+
+/* ---------- ambient particles ---------- */
+#bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#bgfx::before,#bgfx::after{content:"";position:absolute;border-radius:50%;filter:blur(100px)}
+#bgfx::before{width:46vw;height:46vw;left:-12vw;top:-14vw;background:radial-gradient(circle,rgba(0,240,255,.14),transparent 65%)}
+#bgfx::after{width:50vw;height:50vw;right:-16vw;bottom:-18vw;background:radial-gradient(circle,rgba(176,38,255,.16),transparent 65%)}
+.dot{position:absolute;bottom:-3vh;border-radius:50%;background:var(--cyan);opacity:.16;animation:rise linear infinite}
+.dot.p{background:var(--purple)} .dot.m{background:var(--magenta)}
+@keyframes rise{to{transform:translateY(-112vh) translateX(6vw);opacity:0}}
+
+/* ---------- screens ---------- */
+.screen{display:none;min-height:100vh;padding:26px 16px 40px;animation:screenIn .45s var(--ease-glide) both}
+.screen.active{display:block}
+@keyframes screenIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
+.wrap{width:min(900px,100%);margin:0 auto}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  font-family:var(--head);font-weight:800;font-size:14px;letter-spacing:.14em;text-transform:uppercase;
+  padding:14px 26px;border-radius:14px;transition:transform .18s var(--ease-pop),box-shadow .18s,border-color .18s,color .18s;
+  position:relative;user-select:none;
+}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),#0080FF);color:#04060E;
+  box-shadow:0 0 18px rgba(0,240,255,.45),inset 0 0 0 1px rgba(255,255,255,.25)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 32px rgba(0,240,255,.75)}
+.btn-ghost{border:1px solid var(--bdim);color:var(--text);background:rgba(14,22,46,.6)}
+.btn-ghost:hover{border-color:var(--bglow);box-shadow:0 0 16px rgba(0,240,255,.18);transform:translateY(-2px)}
+.btn-danger{border:1px solid rgba(255,51,102,.55);color:#FF7A9C;background:rgba(255,51,102,.08)}
+.btn-danger:hover{background:rgba(255,51,102,.18);box-shadow:0 0 16px rgba(255,51,102,.3)}
+.btn-sm{padding:9px 16px;font-size:11.5px;border-radius:11px}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.icon-btn{width:42px;height:42px;padding:0;border-radius:12px;font-size:18px;
+  border:1px solid var(--bdim);background:rgba(14,22,46,.6);display:inline-flex;align-items:center;justify-content:center;transition:all .18s}
+.icon-btn:hover{border-color:var(--bglow);box-shadow:0 0 14px rgba(0,240,255,.25);transform:translateY(-2px)}
+.icon-btn.off{opacity:.45;filter:grayscale(.7)}
+
+/* ---------- main menu ---------- */
+#screen-menu{text-align:center}
+#screen-menu.active{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.logo-emoji{font-size:56px;filter:drop-shadow(0 0 18px rgba(0,240,255,.8));animation:hover 3.2s ease-in-out infinite}
+@keyframes hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+h1.logo{
+  font-size:clamp(38px,9vw,76px);font-weight:900;letter-spacing:.06em;line-height:1.02;text-transform:uppercase;
+  background:linear-gradient(92deg,var(--cyan) 5%,#7AA8FF 40%,var(--purple) 72%,var(--magenta) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 26px rgba(0,240,255,.35));
+}
+.subtitle{font-family:var(--mono);font-size:clamp(10px,2.4vw,13px);letter-spacing:.55em;text-transform:uppercase;
+  color:var(--muted);margin:10px 0 34px}
+.subtitle b{color:var(--cyan);font-weight:600}
+.menu-btns{display:flex;flex-direction:column;gap:14px;width:min(340px,90%)}
+.menu-btns .btn{width:100%}
+.menu-foot{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap;justify-content:center;align-items:center}
+.best-chip{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--amber);
+  border:1px solid rgba(255,184,0,.4);background:rgba(255,184,0,.08);padding:9px 16px;border-radius:999px;text-transform:uppercase}
+
+/* ---------- section headers ---------- */
+.sec-head{text-align:center;margin-bottom:26px}
+.sec-head h2{font-size:clamp(24px,5.4vw,38px);font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+  background:linear-gradient(92deg,var(--cyan),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sec-head p{color:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:.3em;text-transform:uppercase;margin-top:6px}
+
+/* ---------- mode & difficulty cards ---------- */
+.grid-cards{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:640px){.grid-cards{grid-template-columns:1fr 1fr}}
+.mode-card{--tc:var(--cyan);text-align:left;padding:18px;border-radius:18px;
+  background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--bdim);
+  transition:transform .2s var(--ease-pop),border-color .2s,box-shadow .2s;position:relative;overflow:hidden}
+.mode-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--tc);opacity:.5;transition:opacity .2s}
+.mode-card:hover{transform:translateY(-4px);border-color:var(--tc);box-shadow:0 0 26px color-mix(in srgb,var(--tc) 25%,transparent)}
+.mode-card:hover::before{opacity:1}
+.mode-card .m-ic{font-size:30px;filter:drop-shadow(0 0 10px var(--tc))}
+.mode-card h3{font-size:17px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin:8px 0 4px;color:color-mix(in srgb,var(--tc) 80%,white)}
+.mode-card p{font-size:12.5px;color:var(--muted);line-height:1.5}
+.mode-card .m-best{margin-top:10px;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--amber);text-transform:uppercase}
+.diff-card{--tc:var(--cyan);text-align:left;padding:18px;border-radius:18px;background:var(--glass);backdrop-filter:blur(14px);
+  border:1px solid var(--bdim);transition:transform .2s var(--ease-pop),border-color .2s,box-shadow .2s}
+.diff-card:hover{transform:translateY(-4px);border-color:var(--tc);box-shadow:0 0 26px color-mix(in srgb,var(--tc) 25%,transparent)}
+.diff-card h3{font-size:18px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--tc) 80%,white)}
+.diff-card .d-meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+.diff-card .d-meta b{color:var(--text)}
+.back-row{display:flex;justify-content:center;margin-top:24px}
+
+/* ---------- HUD ---------- */
+#hud{width:min(860px,100%);margin:0 auto 16px;background:rgba(9,14,32,.9);backdrop-filter:blur(14px);
+  border:1px solid rgba(0,240,255,.25);border-radius:18px;padding:13px 15px;box-shadow:0 4px 28px rgba(0,0,0,.5)}
+.hud-row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+.hud-title{display:flex;align-items:center;gap:9px;min-width:0}
+.hud-title .mt{font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:14px;color:var(--cyan);white-space:nowrap}
+.hud-title .md{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;
+  border:1px solid var(--bdim);padding:4px 9px;border-radius:99px;white-space:nowrap}
+.hud-ctrl{display:flex;gap:8px;flex-wrap:wrap}
+.hud-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hstat{flex:1;min-width:74px;background:rgba(4,8,20,.75);border:1px solid rgba(30,45,90,.9);border-radius:12px;padding:8px 11px}
+.hstat .lab{font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+.hstat .val{font-family:var(--mono);font-weight:700;font-size:19px;color:var(--cyan);text-shadow:0 0 10px rgba(0,240,255,.45);margin-top:2px;white-space:nowrap}
+.hstat .val.gold{color:var(--amber);text-shadow:0 0 10px rgba(255,184,0,.45)}
+.hstat .val.mag{color:var(--magenta);text-shadow:0 0 10px rgba(255,0,127,.5)}
+.hstat .val.lime{color:var(--lime);text-shadow:0 0 10px rgba(57,255,20,.45)}
+.hstat .val.red{color:var(--red);text-shadow:0 0 12px rgba(255,51,102,.7)}
+.hstat .val.bump{animation:bump .35s var(--ease-pop)}
+@keyframes bump{40%{transform:scale(1.25)}}
+#hud-timer.warn{animation:blink .9s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.progress-wrap{margin-top:12px;display:flex;align-items:center;gap:10px}
+.progress{flex:1;height:9px;border-radius:99px;background:rgba(4,8,20,.9);border:1px solid rgba(30,45,90,.9);overflow:hidden}
+.progress i{display:block;height:100%;width:0;border-radius:99px;transition:width .5s var(--ease-glide);
+  background:linear-gradient(90deg,var(--cyan),var(--purple));box-shadow:0 0 12px rgba(0,240,255,.6)}
+.progress-lab{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;white-space:nowrap}
+
+/* ---------- banner ---------- */
+#banner{width:min(860px,100%);margin:0 auto 14px;text-align:center;font-family:var(--mono);font-weight:700;
+  letter-spacing:.22em;text-transform:uppercase;font-size:clamp(13px,3vw,17px);min-height:24px;color:var(--cyan);
+  text-shadow:0 0 16px rgba(0,240,255,.6);transition:opacity .3s}
+#banner.pop{animation:bannerPop .5s var(--ease-pop)}
+#banner.combo{color:var(--magenta);text-shadow:0 0 18px rgba(255,0,127,.75)}
+#banner.good{color:var(--lime);text-shadow:0 0 18px rgba(57,255,20,.7)}
+#banner.bad{color:var(--red);text-shadow:0 0 18px rgba(255,51,102,.7)}
+@keyframes bannerPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+
+/* ---------- board & cards ---------- */
+.board{--cols:4;width:min(720px,100%);margin:0 auto;display:grid;grid-template-columns:repeat(var(--cols),1fr);
+  gap:clamp(6px,1.6vw,13px);perspective:1400px}
+.card{position:relative;aspect-ratio:3/4;border-radius:12px;transition:transform .18s var(--ease-pop),filter .3s}
+.card:hover:not(.matched):not(.flipped){transform:translateY(-3px)}
+.card-inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.4,.2,.2,1)}
+.card.flipped .card-inner,.card.matched .card-inner,.card.preview .card-inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.face-back{
+  background:linear-gradient(135deg,#111b3e,#0E162E 55%,#1a1140);
+  border:1px solid var(--bdim);box-shadow:inset 0 0 22px rgba(0,240,255,.07);
+}
+.face-back::before{content:"";position:absolute;inset:6px;border:1px solid rgba(0,240,255,.2);border-radius:8px;
+  background:repeating-linear-gradient(45deg,rgba(0,240,255,.06) 0 6px,transparent 6px 12px)}
+.face-back::after{content:"🧠";font-size:clamp(14px,3.4vw,22px);opacity:.6;filter:drop-shadow(0 0 8px rgba(0,240,255,.8))}
+.face-front{transform:rotateY(180deg);background:linear-gradient(160deg,#0d1738,#0a0f26);
+  border:1px solid rgba(122,168,255,.4);font-size:clamp(22px,6vw,40px);
+  text-shadow:0 0 14px rgba(122,168,255,.6)}
+.card.matched{cursor:default}
+.card.matched .face-front{border-color:rgba(57,255,20,.75);box-shadow:0 0 20px rgba(57,255,20,.4),inset 0 0 14px rgba(57,255,20,.15)}
+.card.matched{animation:matchPop .5s var(--ease-pop)}
+@keyframes matchPop{0%{transform:scale(1)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
+.card.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.card.seq-glow .face-back{border-color:var(--cyan);box-shadow:0 0 24px rgba(0,240,255,.8),inset 0 0 22px rgba(0,240,255,.35)}
+.card.seq-glow{transform:scale(1.06)}
+.card.hint-glow .face-front{border-color:var(--cyan);box-shadow:0 0 22px rgba(0,240,255,.7)}
+.card.shuffling{animation:shuffleIt .5s var(--ease-pop)}
+@keyframes shuffleIt{50%{transform:rotate(6deg) scale(.92)}}
+.card.dim{opacity:.55}
+
+/* ---------- overlays ---------- */
+.overlay{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+  background:rgba(2,4,12,.8);backdrop-filter:blur(10px);padding:18px;animation:ovIn .3s both}
+.overlay.show{display:flex}
+@keyframes ovIn{from{opacity:0}}
+.panel{width:min(460px,100%);max-height:88vh;overflow-y:auto;background:linear-gradient(180deg,#0D1326,#090E20);
+  border:1px solid rgba(176,38,255,.4);border-radius:22px;padding:26px 22px;text-align:center;
+  box-shadow:0 0 60px rgba(176,38,255,.18);animation:panelIn .4s var(--ease-pop) both}
+@keyframes panelIn{from{transform:scale(.9) translateY(20px);opacity:0}}
+.panel h2{font-size:clamp(24px,6vw,34px);font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+  background:linear-gradient(92deg,var(--cyan),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel h2.lose{background:linear-gradient(92deg,var(--red),var(--amber));-webkit-background-clip:text;background-clip:text}
+.panel .p-sub{color:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase;margin-top:6px}
+.panel .btn{width:100%;margin-top:11px}
+.panel .row2{display:flex;gap:10px;margin-top:11px}
+.panel .row2 .btn{flex:1}
+.big-score{font-family:var(--mono);font-weight:800;font-size:46px;color:var(--cyan);text-shadow:0 0 24px rgba(0,240,255,.55);margin:12px 0 2px}
+.new-best{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:#04060E;font-weight:700;
+  background:linear-gradient(90deg,var(--amber),#FFD54F);padding:5px 13px;border-radius:99px;margin:6px 0;animation:bump .5s var(--ease-pop)}
+.breakdown{margin:14px 0;text-align:left;background:rgba(4,8,20,.6);border:1px solid rgba(30,45,90,.9);border-radius:14px;padding:12px 15px}
+.breakdown div{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted);padding:4px 0}
+.breakdown div b{color:var(--text)}
+.breakdown div.total{border-top:1px dashed rgba(0,240,255,.3);margin-top:6px;padding-top:9px;font-size:13px}
+.breakdown div.total b{color:var(--cyan)}
+
+/* ---------- stats screen ---------- */
+.stat-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:20px}
+.stat-box{background:var(--glass);border:1px solid var(--bdim);border-radius:16px;padding:15px;text-align:center;backdrop-filter:blur(12px)}
+.stat-box .n{font-family:var(--mono);font-weight:800;font-size:26px;color:var(--cyan);text-shadow:0 0 12px rgba(0,240,255,.4)}
+.stat-box .l{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin-top:4px}
+table.best{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;background:var(--glass);
+  border-radius:14px;overflow:hidden;border:1px solid var(--bdim)}
+table.best th,table.best td{padding:9px 13px;text-align:left}
+table.best th{font-size:9.5px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--bdim)}
+table.best td{border-bottom:1px solid rgba(30,45,90,.6);color:var(--text)}
+table.best tr:last-child td{border-bottom:none}
+table.best td.s{color:var(--amber);font-weight:700}
+.ach-grid{display:grid;gap:11px;grid-template-columns:1fr}
+@media(min-width:640px){.ach-grid{grid-template-columns:1fr 1fr}}
+.ach{display:flex;gap:12px;align-items:center;border-radius:14px;padding:13px 15px;background:rgba(14,22,46,.6);
+  border:1px solid rgba(30,45,90,.9);transition:all .25s}
+.ach.unlocked{border-color:rgba(176,38,255,.55);background:linear-gradient(135deg,rgba(14,22,46,.9),rgba(88,14,140,.35));
+  box-shadow:0 0 18px rgba(176,38,255,.2)}
+.ach.locked{opacity:.5;filter:grayscale(.8)}
+.ach .a-ic{font-size:24px;width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;
+  border-radius:12px;background:rgba(4,8,20,.7);border:1px solid rgba(30,45,90,.9)}
+.ach.unlocked .a-ic{border-color:rgba(176,38,255,.6);box-shadow:0 0 12px rgba(176,38,255,.4)}
+.ach b{font-size:13.5px;display:block;font-weight:800}
+.ach .sub{font-size:11.5px;color:var(--muted)}
+.sec-label{font-family:var(--mono);font-size:10px;letter-spacing:.26em;color:var(--muted);text-transform:uppercase;margin:22px 0 11px}
+
+/* ---------- help ---------- */
+.help-list{text-align:left;font-size:13.5px;color:#C9D4E8;line-height:1.7}
+.help-list b{color:var(--cyan)}
+.help-list li{margin-bottom:9px;list-style:none;padding-left:20px;position:relative}
+.help-list li::before{content:"▸";position:absolute;left:2px;color:var(--purple)}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;top:16px;right:16px;z-index:120;display:flex;flex-direction:column;gap:9px;align-items:flex-end;pointer-events:none}
+.toast{background:rgba(4,8,20,.95);border:1px solid var(--cyan);color:var(--text);border-radius:12px;
+  padding:11px 16px;font-size:13px;font-weight:600;box-shadow:0 0 22px rgba(0,240,255,.3);
+  animation:toastIn .4s var(--ease-pop) both;max-width:320px}
+.toast.ach{border-color:var(--purple);box-shadow:0 0 26px rgba(176,38,255,.5)}
+.toast.err{border-color:var(--red);box-shadow:0 0 22px rgba(255,51,102,.4)}
+.toast.out{animation:toastOut .3s both}
+@keyframes toastIn{from{transform:translateX(50px);opacity:0}}
+@keyframes toastOut{to{transform:translateX(50px);opacity:0}}
+
+#confetti{position:fixed;inset:0;z-index:95;pointer-events:none}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  .dot{display:none}
+}
+</style>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+</head>
+<body data-state="menu" data-py-ready="false">
+<div id="bgfx" aria-hidden="true"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<!-- ================= MAIN MENU ================= -->
+<section class="screen active" id="screen-menu" data-testid="screen-menu">
+  <div class="logo-emoji" aria-hidden="true">🧠</div>
+  <h1 class="logo">Memory Master</h1>
+  <div class="subtitle">Train your <b>brain</b></div>
+  <div class="menu-btns">
+    <button class="btn btn-primary" id="btn-play" data-testid="menu-play">▶ Play</button>
+    <button class="btn btn-ghost" id="btn-stats" data-testid="menu-stats">📊 Statistics</button>
+    <button class="btn btn-ghost" id="btn-help" data-testid="menu-help">❓ How to play</button>
+  </div>
+  <div class="menu-foot">
+    <span class="best-chip" id="menu-best" data-testid="menu-best-chip">🏆 Best: 0</span>
+    <button class="icon-btn" id="btn-sound-menu" data-testid="menu-sound-toggle" aria-label="Toggle sound">🔊</button>
+  </div>
+</section>
+
+<!-- ================= MODE SELECT ================= -->
+<section class="screen" id="screen-mode" data-testid="screen-mode">
+  <div class="wrap">
+    <div class="sec-head"><h2>Select Mode</h2><p>5 challenges · one brain</p></div>
+    <div class="grid-cards" id="mode-cards"></div>
+    <div class="back-row"><button class="btn btn-ghost btn-sm" id="mode-back" data-testid="mode-back">← Main menu</button></div>
+  </div>
+</section>
+
+<!-- ================= DIFFICULTY SELECT ================= -->
+<section class="screen" id="screen-diff" data-testid="screen-diff">
+  <div class="wrap">
+    <div class="sec-head"><h2 id="diff-title">Difficulty</h2><p id="diff-sub">choose your grid</p></div>
+    <div class="grid-cards" id="diff-cards"></div>
+    <div class="back-row"><button class="btn btn-ghost btn-sm" id="diff-back" data-testid="diff-back">← Change mode</button></div>
+  </div>
+</section>
+
+<!-- ================= GAME ================= -->
+<section class="screen" id="screen-game" data-testid="screen-game">
+  <div id="hud">
+    <div class="hud-row">
+      <div class="hud-title"><span class="mt" id="hud-mode" data-testid="hud-mode">Classic</span><span class="md" id="hud-diff" data-testid="hud-diff">Medium</span></div>
+      <div class="hud-ctrl">
+        <button class="icon-btn" id="btn-sound" data-testid="btn-sound" aria-label="Toggle sound" title="Sound on/off">🔊</button>
+        <button class="icon-btn" id="btn-hint" data-testid="btn-hint" aria-label="Use a hint" title="Hint (H)">💡</button>
+        <button class="icon-btn" id="btn-shuffle" data-testid="btn-shuffle" aria-label="Shuffle unmatched cards" title="Shuffle">🔀</button>
+        <button class="icon-btn" id="btn-restart" data-testid="btn-restart" aria-label="Restart game" title="Restart">🔄</button>
+        <button class="icon-btn" id="btn-pause" data-testid="btn-pause" aria-label="Pause game" title="Pause (Esc)">⏸</button>
+        <button class="icon-btn" id="btn-quit" data-testid="btn-quit" aria-label="Quit to menu" title="Quit">🏠</button>
+      </div>
+    </div>
+    <div class="hud-stats">
+      <div class="hstat"><div class="lab">Score</div><div class="val" id="hud-score" data-testid="hud-score">0</div></div>
+      <div class="hstat"><div class="lab">Best</div><div class="val gold" id="hud-best" data-testid="hud-best">0</div></div>
+      <div class="hstat"><div class="lab" id="hud-moves-lab">Moves</div><div class="val" id="hud-moves" data-testid="hud-moves">0</div></div>
+      <div class="hstat"><div class="lab" id="hud-timer-lab">Time</div><div class="val" id="hud-timer" data-testid="hud-timer">0:00</div></div>
+      <div class="hstat"><div class="lab" id="hud-pairs-lab">Pairs</div><div class="val lime" id="hud-pairs" data-testid="hud-pairs">0/8</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress"><i id="hud-progress" data-testid="hud-progress"></i></div>
+      <span class="progress-lab" id="hud-progress-lab" data-testid="hud-progress-lab">0%</span>
+    </div>
+  </div>
+  <div id="banner" data-testid="banner" aria-live="polite"></div>
+  <div class="board" id="board" data-testid="game-board" role="grid" aria-label="Memory board"></div>
+</section>
+
+<!-- ================= STATISTICS ================= -->
+<section class="screen" id="screen-stats" data-testid="screen-stats">
+  <div class="wrap">
+    <div class="sec-head"><h2>Statistics</h2><p>your brain's record</p></div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="n" id="st-games" data-testid="stat-games">0</div><div class="l">Games</div></div>
+      <div class="stat-box"><div class="n" id="st-wins" data-testid="stat-wins">0</div><div class="l">Wins</div></div>
+      <div class="stat-box"><div class="n" id="st-losses" data-testid="stat-losses">0</div><div class="l">Losses</div></div>
+      <div class="stat-box"><div class="n" id="st-winrate" data-testid="stat-winrate">0%</div><div class="l">Win rate</div></div>
+      <div class="stat-box"><div class="n" id="st-combo" data-testid="stat-bestcombo">0</div><div class="l">Best combo</div></div>
+      <div class="stat-box"><div class="n" id="st-fastest" data-testid="stat-fastest">—</div><div class="l">Fastest win</div></div>
+    </div>
+    <div class="sec-label">Best scores</div>
+    <table class="best" id="best-table" data-testid="best-table"><thead><tr><th>Mode</th><th>Difficulty</th><th>Best score</th></tr></thead><tbody></tbody></table>
+    <div class="sec-label">Achievements</div>
+    <div class="ach-grid" id="ach-grid" data-testid="ach-grid"></div>
+    <div class="back-row" style="gap:12px">
+      <button class="btn btn-ghost btn-sm" id="stats-back" data-testid="stats-back">← Main menu</button>
+      <button class="btn btn-danger btn-sm" id="stats-reset" data-testid="stats-reset">⚠ Reset stats</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= OVERLAYS ================= -->
+<div class="overlay" id="ov-pause" data-testid="ov-pause" role="dialog" aria-modal="true" aria-label="Paused">
+  <div class="panel">
+    <h2>Paused</h2><p class="p-sub">take a breath</p>
+    <button class="btn btn-primary" id="btn-resume" data-testid="btn-resume">▶ Resume</button>
+    <button class="btn btn-ghost" id="pause-restart" data-testid="pause-restart">🔄 Restart</button>
+    <button class="btn btn-ghost" id="pause-quit" data-testid="pause-quit">🏠 Quit to menu</button>
+    <button class="btn btn-ghost btn-sm" id="btn-sound-pause" data-testid="pause-sound-toggle">🔊 Sound: on</button>
+  </div>
+</div>
+
+<div class="overlay" id="ov-end" data-testid="ov-end" role="dialog" aria-modal="true" aria-label="Game over">
+  <div class="panel">
+    <h2 id="end-title" data-testid="end-title">Victory!</h2>
+    <p class="p-sub" id="end-sub" data-testid="end-sub">All pairs matched</p>
+    <div class="big-score" id="end-score" data-testid="end-score">0</div>
+    <div id="end-best-badge"></div>
+    <div class="breakdown" id="end-breakdown" data-testid="end-breakdown"></div>
+    <button class="btn btn-primary" id="btn-again" data-testid="btn-again">🔁 Play again</button>
+    <div class="row2">
+      <button class="btn btn-ghost btn-sm" id="btn-diff" data-testid="btn-end-diff">Difficulty</button>
+      <button class="btn btn-ghost btn-sm" id="btn-menu" data-testid="btn-end-menu">Main menu</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-confirm" data-testid="ov-confirm" role="dialog" aria-modal="true" aria-label="Confirm">
+  <div class="panel">
+    <h2 style="font-size:22px" id="confirm-title">Are you sure?</h2>
+    <p class="p-sub" id="confirm-msg" data-testid="confirm-msg">Progress will be lost</p>
+    <div class="row2">
+      <button class="btn btn-ghost" id="confirm-no" data-testid="confirm-no">Cancel</button>
+      <button class="btn btn-danger" id="confirm-yes" data-testid="confirm-yes">Yes, quit</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-help" data-testid="ov-help" role="dialog" aria-modal="true" aria-label="How to play">
+  <div class="panel">
+    <h2>How to play</h2>
+    <ul class="help-list">
+      <li><b>Goal:</b> flip cards and find every matching pair in the fewest moves and fastest time.</li>
+      <li><b>Classic:</b> no pressure — chain matches for combo bonuses.</li>
+      <li><b>Time Attack:</b> beat the countdown. Leftover seconds become bonus points.</li>
+      <li><b>Moves Challenge:</b> a limited number of moves. Spend them wisely.</li>
+      <li><b>Sequence Memory:</b> watch the glowing pattern, then repeat it in the exact order.</li>
+      <li><b>Hardcore:</b> short preview, only 3 mistakes allowed, higher rewards.</li>
+      <li><b>Scoring:</b> +100 per match, combo bonuses, time & efficiency bonuses, small penalty for misses.</li>
+      <li><b>Keys:</b> arrows move focus, Enter/Space flips, Esc pauses, H hints.</li>
+    </ul>
+    <button class="btn btn-primary" id="help-close" data-testid="help-close">Got it!</button>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<!-- ================= PYTHON GAME BACKEND (PYODIDE) ================= -->
+<script id="python-game-engine" type="text/python">
+import json
+import math
+import random
+
+SAVE_KEY = 'memory_master_save_v1'
+
+MODES = {
+    'classic':  {'name': 'Classic Memory',  'icon': '🃏', 'tint': '#00F0FF', 'desc': 'Match all pairs at your own pace. Chain matches for combo bonuses.'},
+    'time':     {'name': 'Time Attack',     'icon': '⏱️', 'tint': '#FF007F', 'desc': 'Beat the countdown before it hits zero. Speed pays.'},
+    'moves':    {'name': 'Moves Challenge', 'icon': '🎛️', 'tint': '#B026FF', 'desc': 'A limited move budget. Every flip counts — spend wisely.'},
+    'sequence': {'name': 'Sequence Memory', 'icon': '🧠', 'tint': '#39FF14', 'desc': 'Watch the glowing pattern, then repeat it in the exact order.'},
+    'hardcore': {'name': 'Hardcore',        'icon': '💀', 'tint': '#FF3366', 'desc': 'Short preview, only 3 mistakes allowed, higher rewards.'},
+}
+
+DIFFS = {
+    'easy':   {'name': 'Easy',   'cols': 4, 'rows': 3, 'pairs': 6,  'preview': 3000, 'timeLimit': 60,  'movesLimit': 18, 'rounds': 5, 'tint': '#39FF14'},
+    'medium': {'name': 'Medium', 'cols': 4, 'rows': 4, 'pairs': 8,  'preview': 2200, 'timeLimit': 90,  'movesLimit': 24, 'rounds': 6, 'tint': '#00F0FF'},
+    'hard':   {'name': 'Hard',   'cols': 5, 'rows': 4, 'pairs': 10, 'preview': 1600, 'timeLimit': 130, 'movesLimit': 30, 'rounds': 7, 'tint': '#B026FF'},
+    'expert': {'name': 'Expert', 'cols': 6, 'rows': 5, 'pairs': 15, 'preview': 1200, 'timeLimit': 190, 'movesLimit': 45, 'rounds': 8, 'tint': '#FF007F'},
+}
+
+DIFF_ORDER = ['easy', 'medium', 'hard', 'expert']
+EMOJIS = ['🚀', '👾', '🛸', '⚡', '💎', '🎮', '🔮', '🌙', '⭐', '🎲', '🧿', '🎧', '🤖', '🛡️', '⚔️', '🃏', '🔥', '💠']
+
+ACHS = {
+    'first_match': {'icon': '✨', 'name': 'First Blood',       'desc': 'Match your first pair.'},
+    'combo3':      {'icon': '⚡', 'name': 'Combo Master',      'desc': 'Hit a 3× combo in one game.'},
+    'flawless':    {'icon': '💎', 'name': 'Flawless Memory',   'desc': 'Win without a single mismatch.'},
+    'no_hints':    {'icon': '🧠', 'name': 'Purist',            'desc': 'Win without using any hint.'},
+    'speed':       {'icon': '🚀', 'name': 'Speed Demon',       'desc': 'Win Time Attack with 50%+ time left.'},
+    'hardcore':    {'icon': '💀', 'name': 'Hardcore Survivor', 'desc': 'Beat Hardcore mode.'},
+    'seq5':        {'icon': '🧬', 'name': 'Sequence Savant',   'desc': 'Reach round 5 in Sequence Memory.'},
+    'veteran':     {'icon': '🏅', 'name': 'Veteran',           'desc': 'Play 10 games.'},
+}
+
+
+def js_round(value):
+    return int(math.floor(value + 0.5))
+
+
+def fmt_time(ms):
+    t = max(0, js_round(ms / 1000.0))
+    return f"{t // 60}:{str(t % 60).zfill(2)}"
+
+
+def shuffled_copy(seq):
+    arr = list(seq)
+    random.shuffle(arr)
+    return arr
+
+
+def normalize_save(raw_data=None):
+    default_stats = {'games': 0, 'wins': 0, 'losses': 0, 'totalScore': 0, 'bestCombo': 0, 'fastest': None}
+    if not isinstance(raw_data, dict):
+        return {'sound': True, 'best': {}, 'stats': dict(default_stats), 'ach': {}}
+    stats_in = raw_data.get('stats') if isinstance(raw_data.get('stats'), dict) else {}
+    merged_stats = dict(default_stats)
+    merged_stats.update(stats_in)
+    return {
+        'sound': raw_data.get('sound', True) is not False,
+        'best': dict(raw_data.get('best') or {}),
+        'stats': merged_stats,
+        'ach': dict(raw_data.get('ach') or {}),
+    }
+
+
+class MemoryMasterEngine:
+    def __init__(self, initial_save_json=None):
+        raw = None
+        if initial_save_json:
+            try:
+                raw = json.loads(initial_save_json)
+            except Exception:
+                raw = None
+        self.save = normalize_save(raw)
+        self.S = None
+        self.sel_mode = None
+        self.run_id = 0
+        self.next_wait_id = 1
+
+    # ---------- persistence & menu helpers ----------
+    def _empty_effects(self):
+        return {
+            'sfx': [],
+            'toasts': [],
+            'banner': None,
+            'cardOps': [],
+            'shuffledSlots': None,
+            'scoreBump': False,
+            'hud': None,
+            'startTick': False,
+            'clearTimers': False,
+            'scheduleWaits': [],
+            'pauseWaits': False,
+            'resumeWaits': None,
+            'pauseOverlay': None,
+            'endModal': None,
+            'confetti': False,
+            'persist': False,
+            'saveJson': None,
+            'sound': self.save['sound'],
+            'phase': self.S['phase'] if self.S else None,
+            'paused': self.S['paused'] if self.S else False,
+        }
+
+    def _finalize_effects(self, fx, now_ms=0.0):
+        if fx['persist']:
+            fx['saveJson'] = json.dumps(self.save)
+        fx['sound'] = self.save['sound']
+        fx['phase'] = self.S['phase'] if self.S else None
+        fx['paused'] = self.S['paused'] if self.S else False
+        if self.S and fx['hud'] is None and self.S['phase'] != 'over':
+            fx['hud'] = self.build_hud_payload(now_ms, full=False)
+        return fx
+
+    def get_sound(self):
+        return bool(self.save['sound'])
+
+    def toggle_sound(self):
+        self.save['sound'] = not self.save['sound']
+        fx = self._empty_effects()
+        fx['persist'] = True
+        if self.save['sound']:
+            fx['sfx'].append(['click'])
+        return self._finalize_effects(fx)
+
+    def get_menu_best(self):
+        vals = list(self.save['best'].values())
+        return max(vals) if vals else 0
+
+    def get_mode_cards_data(self):
+        cards = []
+        for key, m in MODES.items():
+            best = (
+                self.save['best'].get(f"{key}:easy")
+                or self.save['best'].get(f"{key}:medium")
+                or self.save['best'].get(f"{key}:hard")
+                or self.save['best'].get(f"{key}:expert")
+                or 0
+            )
+            cards.append({
+                'key': key,
+                'name': m['name'],
+                'icon': m['icon'],
+                'tint': m['tint'],
+                'desc': m['desc'],
+                'best': best,
+            })
+        return cards
+
+    def select_mode(self, mode):
+        if mode in MODES:
+            self.sel_mode = mode
+        return self.get_diff_cards_data(self.sel_mode)
+
+    def get_diff_cards_data(self, mode=None):
+        mode = mode or self.sel_mode or 'classic'
+        m = MODES[mode]
+        items = []
+        for key in DIFF_ORDER:
+            d = DIFFS[key]
+            if mode == 'time':
+                extra_type = 'time'
+                extra_val = d['timeLimit']
+            elif mode == 'moves':
+                extra_type = 'moves'
+                extra_val = d['movesLimit']
+            elif mode == 'sequence':
+                extra_type = 'sequence'
+                extra_val = d['rounds']
+            elif mode == 'hardcore':
+                extra_type = 'hardcore'
+                extra_val = f"{js_round(d['preview'] * 0.4 / 100.0) / 10.0:.1f}"
+            else:
+                extra_type = 'classic'
+                extra_val = d['preview'] / 1000.0
+                if extra_val == int(extra_val):
+                    extra_val = int(extra_val)
+            items.append({
+                'key': key,
+                'name': d['name'],
+                'cols': d['cols'],
+                'rows': d['rows'],
+                'pairs': d['pairs'],
+                'tint': d['tint'],
+                'extraType': extra_type,
+                'extraVal': extra_val,
+                'best': self.save['best'].get(f"{mode}:{key}", 0),
+            })
+        return {
+            'mode': mode,
+            'modeName': m['name'],
+            'modeDesc': m['desc'],
+            'diffs': items,
+        }
+
+    # ---------- deck & scoring helpers ----------
+    def build_deck(self, pairs):
+        picks = shuffled_copy(EMOJIS)[:pairs]
+        deck = []
+        for e in picks:
+            deck.append({'emoji': e, 'matched': False})
+            deck.append({'emoji': e, 'matched': False})
+        return shuffled_copy(deck)
+
+    def best_key(self):
+        return f"{self.S['mode']}:{self.S['diff']}"
+
+    def add_score(self, points, fx):
+        if not self.S:
+            return
+        self.S['score'] = max(0, self.S['score'] + points)
+        fx['scoreBump'] = True
+
+    def unlock_ach(self, ach_id, fx, epoch_ms):
+        if ach_id not in ACHS or ach_id in self.save['ach']:
+            return
+        self.save['ach'][ach_id] = int(epoch_ms)
+        fx['persist'] = True
+        a = ACHS[ach_id]
+        fx['toasts'].append({'msg': f"{a['icon']} Achievement unlocked: {a['name']}", 'cls': 'ach'})
+        fx['sfx'].append(['tone', 880, 0.15, 'triangle', 0.1, 0])
+        fx['sfx'].append(['tone', 1174, 0.2, 'triangle', 0.1, 0.1])
+
+    # ---------- pausable scheduler ----------
+    def _schedule_wait(self, ms, action, payload, now_ms, fx):
+        wid = self.next_wait_id
+        self.next_wait_id += 1
+        task = {
+            'id': wid,
+            'runId': self.run_id,
+            'action': action,
+            'payload': payload,
+            'remaining': float(ms),
+            'started': float(now_ms),
+            'done': False,
+        }
+        self.S['waits'].append(task)
+        fx['scheduleWaits'].append({'id': wid, 'runId': self.run_id, 'delayMs': max(0.0, float(ms))})
+        return wid
+
+    def _cleanup_timers(self, fx):
+        self.run_id += 1
+        if self.S and self.S.get('waits'):
+            for t in self.S['waits']:
+                t['done'] = True
+            self.S['waits'] = []
+        fx['clearTimers'] = True
+
+    # ---------- elapsed & HUD ----------
+    def elapsed_ms(self, now_ms):
+        if not self.S:
+            return 0.0
+        if self.S['paused']:
+            return max(0.0, self.S['pausedAt'] - self.S['t0'] - self.S['pausedTotal'])
+        if self.S['phase'] == 'over':
+            return max(0.0, self.S['endedAt'] - self.S['t0'] - self.S['pausedTotal'])
+        return max(0.0, float(now_ms) - self.S['t0'] - self.S['pausedTotal'])
+
+    def build_hud_payload(self, now_ms, full=False):
+        if not self.S:
+            return None
+        S = self.S
+        D = S['D']
+        mode = S['mode']
+
+        if mode == 'sequence':
+            moves_lab = 'Round'
+            moves_cls = 'val'
+            moves_val = f"{S['seq']['round']}/{D['rounds']}"
+            timer_lab = 'Time'
+            pairs_lab = 'Lives'
+            pairs_cls = 'val ' + ('red' if S['lives'] <= 1 else 'lime')
+            pairs_val = ('♥' * S['lives']) + ('♡' * max(0, 3 - S['lives']))
+        elif mode == 'moves':
+            moves_lab = 'Moves left'
+            moves_cls = 'val'
+            moves_val = str(max(0, S['movesLimit'] - S['moves']))
+            timer_lab = 'Time'
+            pairs_lab = 'Pairs'
+            pairs_cls = 'val lime'
+            pairs_val = f"{S['matched']}/{D['pairs']}"
+        elif mode == 'hardcore':
+            moves_lab = 'Mistakes'
+            moves_cls = 'val' + (' red' if S['mistakes'] >= 2 else '')
+            moves_val = f"{S['mistakes']}/3"
+            timer_lab = 'Time'
+            pairs_lab = 'Pairs'
+            pairs_cls = 'val lime'
+            pairs_val = f"{S['matched']}/{D['pairs']}"
+        else:
+            moves_lab = 'Moves'
+            moves_cls = 'val'
+            moves_val = str(S['moves'])
+            timer_lab = 'Left' if mode == 'time' else 'Time'
+            pairs_lab = 'Pairs'
+            pairs_cls = 'val lime'
+            pairs_val = f"{S['matched']}/{D['pairs']}"
+
+        if mode == 'sequence':
+            pct = js_round((S['seq']['round'] - 1) / D['rounds'] * 100.0)
+        else:
+            pct = js_round(S['matched'] / D['pairs'] * 100.0)
+
+        timer_text = None
+        timer_warn = False
+        if full:
+            timer_text = fmt_time(S['timeLimitMs']) if mode == 'time' else '0:00'
+            timer_warn = False
+        elif S['phase'] == 'play':
+            el = self.elapsed_ms(now_ms)
+            if mode == 'time':
+                rem = max(0.0, S['timeLimitMs'] - el)
+                timer_text = fmt_time(rem)
+                timer_warn = rem < 10500.0
+            else:
+                timer_text = fmt_time(el)
+                timer_warn = False
+
+        return {
+            'modeText': f"{MODES[mode]['icon']} {MODES[mode]['name']}",
+            'diffText': D['name'],
+            'cols': D['cols'],
+            'score': S['score'],
+            'best': self.save['best'].get(self.best_key(), 0),
+            'movesLab': moves_lab,
+            'movesCls': moves_cls,
+            'movesVal': moves_val,
+            'timerLab': timer_lab,
+            'pairsLab': pairs_lab,
+            'pairsCls': pairs_cls,
+            'pairsVal': pairs_val,
+            'pct': pct,
+            'timerText': timer_text,
+            'timerWarn': timer_warn,
+        }
+
+    # ---------- game lifecycle ----------
+    def new_game(self, mode, diff, now_ms):
+        fx = self._empty_effects()
+        self._cleanup_timers(fx)
+
+        D = DIFFS[diff]
+        hardcore = (mode == 'hardcore')
+        preview_ms = js_round(D['preview'] * 0.4) if hardcore else D['preview']
+
+        self.S = {
+            'mode': mode,
+            'diff': diff,
+            'D': D,
+            'phase': 'preview',
+            'deck': self.build_deck(D['pairs']),
+            'first': None,
+            'lock': True,
+            'moves': 0,
+            'matched': 0,
+            'mistakes': 0,
+            'score': 0,
+            'combo': 0,
+            'bestComboGame': 0,
+            'mismatches': 0,
+            'hintsUsed': 0,
+            'hints': 3,
+            'lives': 3,
+            'timeLimitMs': D['timeLimit'] * 1000.0 if mode == 'time' else None,
+            'movesLimit': D['movesLimit'] if mode == 'moves' else None,
+            'mistakesAllowed': 3 if hardcore else None,
+            'matchPoints': 150 if hardcore else 100,
+            'penalty': 20 if hardcore else 10,
+            'seq': {'round': 1, 'target': [], 'pos': 0, 'accepting': False, 'wasAccepting': False},
+            't0': 0.0,
+            'pausedTotal': 0.0,
+            'pausedAt': 0.0,
+            'paused': False,
+            'endedAt': 0.0,
+            'waits': [],
+        }
+
+        fx['deck'] = [{'idx': i, 'emoji': c['emoji']} for i, c in enumerate(self.S['deck'])]
+        fx['hud'] = self.build_hud_payload(now_ms, full=True)
+
+        if mode == 'sequence':
+            self.S['phase'] = 'play'
+            self.S['lock'] = False
+            self.S['t0'] = float(now_ms)
+            fx['startTick'] = True
+            self._start_seq_round(now_ms, fx)
+            return self._finalize_effects(fx, now_ms)
+
+        for i in range(len(self.S['deck'])):
+            fx['cardOps'].append({'idx': i, 'add': ['preview'], 'remove': []})
+        fx['banner'] = [
+            '💀 HARDCORE — memorize fast!' if hardcore else '👁️ Memorize the cards…',
+            '',
+            preview_ms + 400,
+        ]
+        self._schedule_wait(preview_ms, 'end_preview', None, now_ms, fx)
+        return self._finalize_effects(fx, now_ms)
+
+    def tick(self, now_ms):
+        fx = self._empty_effects()
+        if not self.S or self.S['paused'] or self.S['phase'] != 'play':
+            return self._finalize_effects(fx, now_ms)
+        fx['hud'] = self.build_hud_payload(now_ms, full=False)
+        if self.S['mode'] == 'time' and self.elapsed_ms(now_ms) >= self.S['timeLimitMs']:
+            self._lose_game('Time ran out!', now_ms, now_ms, fx)
+        return self._finalize_effects(fx, now_ms)
+
+    def pause_game(self, now_ms):
+        fx = self._empty_effects()
+        if not self.S or self.S['paused'] or self.S['phase'] == 'over':
+            return self._finalize_effects(fx, now_ms)
+        self.S['paused'] = True
+        self.S['pausedAt'] = float(now_ms)
+        if self.S['mode'] == 'sequence':
+            self.S['seq']['wasAccepting'] = self.S['seq']['accepting']
+            self.S['seq']['accepting'] = False
+        for t in self.S['waits']:
+            if not t['done']:
+                t['remaining'] -= (float(now_ms) - t['started'])
+        fx['pauseWaits'] = True
+        fx['pauseOverlay'] = True
+        fx['sfx'].append(['click'])
+        return self._finalize_effects(fx, now_ms)
+
+    def resume_game(self, now_ms):
+        fx = self._empty_effects()
+        if not self.S or not self.S['paused']:
+            return self._finalize_effects(fx, now_ms)
+        self.S['pausedTotal'] += (float(now_ms) - self.S['pausedAt'])
+        self.S['paused'] = False
+        resume_list = []
+        for t in self.S['waits']:
+            if not t['done']:
+                t['started'] = float(now_ms)
+                resume_list.append({
+                    'id': t['id'],
+                    'runId': t['runId'],
+                    'delayMs': max(0.0, t['remaining']),
+                })
+        if self.S['mode'] == 'sequence':
+            self.S['seq']['accepting'] = self.S['seq']['wasAccepting']
+        fx['resumeWaits'] = resume_list
+        fx['pauseOverlay'] = False
+        fx['sfx'].append(['click'])
+        return self._finalize_effects(fx, now_ms)
+
+    def is_active_game(self):
+        return bool(
+            self.S
+            and self.S['phase'] != 'over'
+            and (self.S['moves'] > 0 or self.S['seq']['round'] > 1 or self.S['seq']['pos'] > 0)
+        )
+
+    def has_unfinished_game(self):
+        return bool(self.S and self.S['phase'] != 'over')
+
+    def quit_game(self):
+        fx = self._empty_effects()
+        self._cleanup_timers(fx)
+        self.S = None
+        return self._finalize_effects(fx)
+
+    # ---------- card clicks & turn resolution ----------
+    def on_card_click(self, idx, now_ms, epoch_ms):
+        fx = self._empty_effects()
+        if not self.S or self.S['paused'] or self.S['phase'] != 'play' or self.S['lock']:
+            return self._finalize_effects(fx, now_ms)
+        if self.S['mode'] == 'sequence':
+            self._seq_input(idx, now_ms, epoch_ms, fx)
+            return self._finalize_effects(fx, now_ms)
+
+        card = self.S['deck'][idx]
+        if card['matched'] or self.S['first'] == idx:
+            return self._finalize_effects(fx, now_ms)
+
+        fx['cardOps'].append({'idx': idx, 'add': ['flipped'], 'remove': []})
+        fx['sfx'].append(['flip'])
+
+        if self.S['first'] is None:
+            self.S['first'] = idx
+            return self._finalize_effects(fx, now_ms)
+
+        self.S['moves'] += 1
+        first_idx = self.S['first']
+        if self.S['deck'][first_idx]['emoji'] == card['emoji']:
+            self._resolve_match(first_idx, idx, now_ms, epoch_ms, fx)
+        else:
+            self._resolve_mismatch(first_idx, idx, now_ms, fx)
+        return self._finalize_effects(fx, now_ms)
+
+    def _resolve_match(self, i1, i2, now_ms, epoch_ms, fx):
+        S = self.S
+        S['deck'][i1]['matched'] = True
+        S['deck'][i2]['matched'] = True
+        S['matched'] += 1
+        S['combo'] += 1
+        S['bestComboGame'] = max(S['bestComboGame'], S['combo'])
+        if S['combo'] > self.save['stats']['bestCombo']:
+            self.save['stats']['bestCombo'] = S['combo']
+            fx['persist'] = True
+        if S['combo'] == 3:
+            self.unlock_ach('combo3', fx, epoch_ms)
+
+        combo_bonus = (S['combo'] - 1) * 25
+        self.add_score(S['matchPoints'] + combo_bonus, fx)
+        fx['sfx'].append(['match'])
+        if S['combo'] >= 2:
+            fx['sfx'].append(['combo', S['combo']])
+            fx['banner'] = [f"COMBO ×{S['combo']}! +{combo_bonus} bonus", 'combo', None]
+
+        S['lock'] = True
+        self._schedule_wait(350, 'finish_match', {'i1': i1, 'i2': i2}, now_ms, fx)
+
+    def _resolve_mismatch(self, i1, i2, now_ms, fx):
+        S = self.S
+        S['combo'] = 0
+        S['mismatches'] += 1
+        S['mistakes'] += 1
+        self.add_score(-S['penalty'], fx)
+        fx['sfx'].append(['wrong'])
+        fx['banner'] = [
+            f"MISTAKE {S['mistakes']}/3" if S['mode'] == 'hardcore' else 'Not a match…',
+            'bad',
+            1100,
+        ]
+        fx['cardOps'].append({'idx': i1, 'add': ['shake'], 'remove': []})
+        fx['cardOps'].append({'idx': i2, 'add': ['shake'], 'remove': []})
+        S['lock'] = True
+        self._schedule_wait(720, 'finish_mismatch', {'i1': i1, 'i2': i2}, now_ms, fx)
+
+    def _check_moves_exhausted(self, now_ms, epoch_ms, fx):
+        S = self.S
+        if S['mode'] == 'moves' and S['moves'] >= S['movesLimit'] and S['matched'] < S['D']['pairs']:
+            self._lose_game('Out of moves!', now_ms, epoch_ms, fx)
+
+    # ---------- hint & shuffle ----------
+    def do_hint(self, now_ms):
+        fx = self._empty_effects()
+        S = self.S
+        if not S or S['paused'] or S['phase'] != 'play':
+            return self._finalize_effects(fx, now_ms)
+        if S['hints'] <= 0:
+            fx['toasts'].append({'msg': 'No hints left this game!', 'cls': 'err'})
+            return self._finalize_effects(fx, now_ms)
+        if S['lock'] and S['mode'] != 'sequence':
+            fx['toasts'].append({'msg': 'Wait for the current pair to resolve…', 'cls': 'err'})
+            return self._finalize_effects(fx, now_ms)
+
+        S['hints'] -= 1
+        S['hintsUsed'] += 1
+        fx['sfx'].append(['click'])
+
+        if S['mode'] == 'sequence':
+            if not S['seq']['accepting']:
+                fx['toasts'].append({'msg': 'Wait until the sequence is ready, then use a hint.', 'cls': 'err'})
+                return self._finalize_effects(fx, now_ms)
+            fx['banner'] = ['💡 Watch again…', '', 900]
+            S['seq']['accepting'] = False
+            self._play_seq('replay_done', now_ms, fx)
+            return self._finalize_effects(fx, now_ms)
+
+        by_emoji = {}
+        for i, c in enumerate(S['deck']):
+            if not c['matched'] and i != S['first']:
+                by_emoji.setdefault(c['emoji'], []).append(i)
+        pair = next((v for v in by_emoji.values() if len(v) >= 2), None)
+        if not pair:
+            fx['toasts'].append({'msg': 'No pair left to reveal!', 'cls': 'err'})
+            S['hints'] += 1
+            S['hintsUsed'] -= 1
+            return self._finalize_effects(fx, now_ms)
+
+        S['lock'] = True
+        p0, p1 = pair[0], pair[1]
+        fx['cardOps'].append({'idx': p0, 'add': ['hint-glow', 'flipped'], 'remove': []})
+        fx['cardOps'].append({'idx': p1, 'add': ['hint-glow', 'flipped'], 'remove': []})
+        fx['banner'] = [f"💡 Hint used ({S['hints']} left)", '', 1200]
+        self._schedule_wait(1300, 'end_hint', {'i1': p0, 'i2': p1}, now_ms, fx)
+        fx['hud'] = self.build_hud_payload(now_ms, full=False)
+        return self._finalize_effects(fx, now_ms)
+
+    def do_shuffle(self, now_ms):
+        fx = self._empty_effects()
+        S = self.S
+        if not S or S['paused'] or S['phase'] != 'play' or S['lock'] or S['mode'] == 'sequence':
+            return self._finalize_effects(fx, now_ms)
+        if S['first'] is not None:
+            fx['toasts'].append({'msg': 'Finish the open pair first!', 'cls': 'err'})
+            return self._finalize_effects(fx, now_ms)
+
+        slots = [i for i, c in enumerate(S['deck']) if not c['matched']]
+        if len(slots) < 4:
+            return self._finalize_effects(fx, now_ms)
+
+        emojis = shuffled_copy([S['deck'][i]['emoji'] for i in slots])
+        updates = []
+        for slot, emoji in zip(slots, emojis):
+            S['deck'][slot]['emoji'] = emoji
+            updates.append({'idx': slot, 'emoji': emoji})
+        fx['shuffledSlots'] = updates
+        fx['sfx'].append(['combo', 2])
+        fx['banner'] = ['🔀 Cards shuffled!', '', 1200]
+        return self._finalize_effects(fx, now_ms)
+
+    # ---------- sequence mode ----------
+    def _start_seq_round(self, now_ms, fx):
+        S = self.S
+        length = 2 + S['seq']['round']
+        indices = shuffled_copy(range(len(S['deck'])))
+        S['seq']['target'] = indices[:length]
+        S['seq']['pos'] = 0
+        S['seq']['accepting'] = False
+        fx['hud'] = self.build_hud_payload(now_ms, full=False)
+        fx['banner'] = [f"Round {S['seq']['round']} of {S['D']['rounds']} — watch!", '', 1100]
+        self._schedule_wait(1200, 'seq_start_play', None, now_ms, fx)
+
+    def _play_seq(self, done_mode, now_ms, fx):
+        S = self.S
+        S['seq']['pos'] = 0
+        S['lock'] = True
+        target = S['seq']['target']
+        for k, cell in enumerate(target):
+            self._schedule_wait(500 + k * 640, 'seq_step_on', {'cell': cell, 'k': k}, now_ms, fx)
+        self._schedule_wait(500 + len(target) * 640 + 250, 'seq_play_done', {'doneMode': done_mode}, now_ms, fx)
+
+    def _replay_seq(self, now_ms, fx):
+        fx['banner'] = ['Watch again…', '', 900]
+        self._play_seq('replay_done', now_ms, fx)
+
+    def _seq_input(self, idx, now_ms, epoch_ms, fx):
+        S = self.S
+        if S['lock'] or not S['seq']['accepting']:
+            return
+        expected = S['seq']['target'][S['seq']['pos']]
+        if idx == expected:
+            fx['sfx'].append(['flip'])
+            fx['cardOps'].append({'idx': idx, 'add': ['seq-glow'], 'remove': []})
+            self._schedule_wait(260, 'seq_glow_off', {'cell': idx}, now_ms, fx)
+            S['seq']['pos'] += 1
+            self.add_score(10, fx)
+            fx['hud'] = self.build_hud_payload(now_ms, full=False)
+            if S['seq']['pos'] == len(S['seq']['target']):
+                S['seq']['accepting'] = False
+                round_score = 100 + 25 * S['seq']['round']
+                self.add_score(round_score, fx)
+                fx['sfx'].append(['match'])
+                fx['banner'] = [f"ROUND {S['seq']['round']} CLEAR! +{round_score}", 'good', 1400]
+                if S['seq']['round'] >= 5:
+                    self.unlock_ach('seq5', fx, epoch_ms)
+                if S['seq']['round'] >= S['D']['rounds']:
+                    self._schedule_wait(900, 'trigger_win', None, now_ms, fx)
+                    return
+                S['seq']['round'] += 1
+                fx['hud'] = self.build_hud_payload(now_ms, full=False)
+                self._schedule_wait(1200, 'seq_next_round', None, now_ms, fx)
+        else:
+            S['seq']['accepting'] = False
+            S['lives'] -= 1
+            self.add_score(-20, fx)
+            fx['sfx'].append(['wrong'])
+            fx['cardOps'].append({'idx': idx, 'add': ['shake'], 'remove': []})
+            self._schedule_wait(500, 'seq_shake_off', {'cell': idx}, now_ms, fx)
+            fx['hud'] = self.build_hud_payload(now_ms, full=False)
+            if S['lives'] <= 0:
+                self._lose_game('Sequence broken!', now_ms, epoch_ms, fx)
+                return
+            life_word = 'life' if S['lives'] == 1 else 'lives'
+            fx['banner'] = [f"Wrong! {S['lives']} {life_word} left — watch again", 'bad', 1400]
+            self._schedule_wait(1000, 'seq_replay', None, now_ms, fx)
+
+    # ---------- scheduled wait dispatcher ----------
+    def run_wait(self, wait_id, run_id, now_ms, epoch_ms):
+        fx = self._empty_effects()
+        if not self.S or run_id != self.run_id or self.S['paused']:
+            return self._finalize_effects(fx, now_ms)
+
+        task = next((t for t in self.S['waits'] if t['id'] == wait_id and not t['done']), None)
+        if not task:
+            return self._finalize_effects(fx, now_ms)
+
+        task['done'] = True
+        action = task['action']
+        payload = task['payload']
+        S = self.S
+
+        if action == 'end_preview':
+            for i in range(len(S['deck'])):
+                fx['cardOps'].append({'idx': i, 'add': [], 'remove': ['preview']})
+            S['phase'] = 'play'
+            S['lock'] = False
+            S['t0'] = float(now_ms)
+            fx['startTick'] = True
+            fx['banner'] = ['Go!', 'good', None]
+            fx['hud'] = self.build_hud_payload(now_ms, full=False)
+
+        elif action == 'finish_match':
+            i1, i2 = payload['i1'], payload['i2']
+            for idx in (i1, i2):
+                fx['cardOps'].append({
+                    'idx': idx,
+                    'add': ['matched'],
+                    'remove': ['flipped'],
+                    'ariaLabel': 'Matched pair',
+                })
+            S['first'] = None
+            fx['hud'] = self.build_hud_payload(now_ms, full=False)
+            self.unlock_ach('first_match', fx, epoch_ms)
+            if S['matched'] == S['D']['pairs']:
+                self._schedule_wait(200, 'trigger_win', None, now_ms, fx)
+                return self._finalize_effects(fx, now_ms)
+            self._check_moves_exhausted(now_ms, epoch_ms, fx)
+            if S['phase'] == 'play':
+                S['lock'] = False
+
+        elif action == 'finish_mismatch':
+            i1, i2 = payload['i1'], payload['i2']
+            for idx in (i1, i2):
+                fx['cardOps'].append({'idx': idx, 'add': [], 'remove': ['flipped', 'shake']})
+            S['first'] = None
+            fx['hud'] = self.build_hud_payload(now_ms, full=False)
+            if S['mode'] == 'hardcore' and S['mistakes'] >= S['mistakesAllowed']:
+                self._lose_game('Too many mistakes!', now_ms, epoch_ms, fx)
+                return self._finalize_effects(fx, now_ms)
+            self._check_moves_exhausted(now_ms, epoch_ms, fx)
+            if S['phase'] == 'play':
+                S['lock'] = False
+
+        elif action == 'end_hint':
+            for idx in (payload['i1'], payload['i2']):
+                fx['cardOps'].append({'idx': idx, 'add': [], 'remove': ['hint-glow', 'flipped']})
+            if S['phase'] == 'play':
+                S['lock'] = False
+
+        elif action == 'seq_start_play':
+            self._play_seq('enable_accept', now_ms, fx)
+
+        elif action == 'seq_step_on':
+            cell = payload['cell']
+            k = payload['k']
+            fx['cardOps'].append({'idx': cell, 'add': ['seq-glow'], 'remove': []})
+            fx['sfx'].append(['seqOn', k])
+            self._schedule_wait(420, 'seq_glow_off', {'cell': cell}, now_ms, fx)
+
+        elif action == 'seq_glow_off':
+            fx['cardOps'].append({'idx': payload['cell'], 'add': [], 'remove': ['seq-glow']})
+
+        elif action == 'seq_shake_off':
+            fx['cardOps'].append({'idx': payload['cell'], 'add': [], 'remove': ['shake']})
+
+        elif action == 'seq_play_done':
+            S['lock'] = False
+            S['seq']['accepting'] = True
+            if payload['doneMode'] == 'enable_accept':
+                fx['banner'] = ['Your turn — repeat it!', 'good', 1100]
+
+        elif action == 'seq_next_round':
+            self._start_seq_round(now_ms, fx)
+
+        elif action == 'seq_replay':
+            self._replay_seq(now_ms, fx)
+
+        elif action == 'trigger_win':
+            self._win_game(now_ms, epoch_ms, fx)
+
+        return self._finalize_effects(fx, now_ms)
+
+    # ---------- win / lose ----------
+    def _win_game(self, now_ms, epoch_ms, fx):
+        S = self.S
+        if not S or S['phase'] == 'over':
+            return
+        S['phase'] = 'over'
+        S['endedAt'] = float(now_ms)
+        elapsed = self.elapsed_ms(now_ms)
+        self._cleanup_timers(fx)
+
+        breakdown = [['Game score', S['score']]]
+
+        if S['mode'] == 'time':
+            rem = max(0.0, S['timeLimitMs'] - elapsed)
+            bonus = js_round(rem / 1000.0) * 10
+            breakdown.append([f"⏱️ Time bonus ({js_round(rem / 1000.0)}s × 10)", bonus])
+            self.add_score(bonus, fx)
+            if rem > S['timeLimitMs'] / 2.0:
+                self.unlock_ach('speed', fx, epoch_ms)
+        elif S['mode'] != 'sequence':
+            par = S['D']['pairs'] * 5
+            tb = max(0, js_round(par - elapsed / 1000.0)) * 5
+            if tb:
+                breakdown.append(['⚡ Time bonus', tb])
+                self.add_score(tb, fx)
+            par_moves = js_round(S['D']['pairs'] * 1.6)
+            eb = max(0, js_round((par_moves - S['moves']) * 15))
+            if eb:
+                breakdown.append(['🎯 Efficiency bonus', eb])
+                self.add_score(eb, fx)
+
+        if S['mode'] == 'sequence':
+            lb = S['lives'] * 150
+            if lb:
+                breakdown.append([f"❤️ Lives bonus ({S['lives']} × 150)", lb])
+                self.add_score(lb, fx)
+
+        if S['mode'] == 'moves':
+            rem_moves = max(0, S['movesLimit'] - S['moves']) * 20
+            if rem_moves:
+                breakdown.append(['🎛️ Moves left bonus', rem_moves])
+                self.add_score(rem_moves, fx)
+
+        hb = S['hints'] * 50
+        if hb and S['mode'] != 'sequence':
+            breakdown.append([f"💡 Unused hints ({S['hints']} × 50)", hb])
+            self.add_score(hb, fx)
+
+        if S['mismatches'] == 0 and S['mode'] != 'sequence':
+            breakdown.append(['💎 Flawless bonus', 200])
+            self.add_score(200, fx)
+            self.unlock_ach('flawless', fx, epoch_ms)
+
+        if S['hintsUsed'] == 0:
+            self.unlock_ach('no_hints', fx, epoch_ms)
+        if S['mode'] == 'hardcore':
+            self.unlock_ach('hardcore', fx, epoch_ms)
+
+        self.save['stats']['games'] += 1
+        self.save['stats']['wins'] += 1
+        self.save['stats']['totalScore'] += S['score']
+        key = self.best_key()
+        is_best = S['score'] > self.save['best'].get(key, 0)
+        if is_best:
+            self.save['best'][key] = S['score']
+        secs = js_round(elapsed / 1000.0)
+        fastest = self.save['stats'].get('fastest')
+        if not fastest or secs < fastest['secs']:
+            self.save['stats']['fastest'] = {'secs': secs, 'mode': S['mode'], 'diff': S['diff']}
+        fx['persist'] = True
+
+        fx['endModal'] = {
+            'win': True,
+            'title': 'Victory!',
+            'sub': f"{MODES[S['mode']]['name']} · {S['D']['name']} · {fmt_time(elapsed)}",
+            'score': S['score'],
+            'isBest': is_best,
+            'breakdown': breakdown,
+        }
+        fx['confetti'] = True
+        fx['sfx'].append(['win'])
+
+    def _lose_game(self, reason, now_ms, epoch_ms, fx):
+        S = self.S
+        if not S or S['phase'] == 'over':
+            return
+        S['phase'] = 'over'
+        S['endedAt'] = float(now_ms)
+        self._cleanup_timers(fx)
+
+        self.save['stats']['games'] += 1
+        self.save['stats']['losses'] += 1
+        self.save['stats']['totalScore'] += S['score']
+        fx['persist'] = True
+
+        fx['endModal'] = {
+            'win': False,
+            'title': 'Game Over',
+            'sub': reason,
+            'score': S['score'],
+            'isBest': False,
+            'rows': [
+                ['Mode', MODES[S['mode']]['name']],
+                ['Difficulty', S['D']['name']],
+                ['Pairs matched', f"{S['matched']}/{S['D']['pairs']}"],
+            ],
+        }
+        fx['sfx'].append(['lose'])
+
+    # ---------- statistics & achievements ----------
+    def get_stats_data(self, epoch_ms):
+        fx = self._empty_effects()
+        st = self.save['stats']
+        if st['games'] >= 10:
+            self.unlock_ach('veteran', fx, epoch_ms)
+
+        winrate = f"{js_round(st['wins'] / st['games'] * 100.0) if st['games'] else 0}%"
+        fastest_text = fmt_time(st['fastest']['secs'] * 1000.0) if st.get('fastest') else '—'
+
+        best_rows = []
+        for m in MODES.keys():
+            for d in DIFF_ORDER:
+                sc = self.save['best'].get(f"{m}:{d}")
+                if sc:
+                    best_rows.append({
+                        'modeLabel': f"{MODES[m]['icon']} {MODES[m]['name']}",
+                        'diffName': DIFFS[d]['name'],
+                        'score': sc,
+                    })
+
+        ach_list = []
+        for ach_id, a in ACHS.items():
+            ach_list.append({
+                'id': ach_id,
+                'icon': a['icon'],
+                'name': a['name'],
+                'desc': a['desc'],
+                'unlocked': bool(self.save['ach'].get(ach_id)),
+            })
+
+        return {
+            'stats': {
+                'games': st['games'],
+                'wins': st['wins'],
+                'losses': st['losses'],
+                'winrate': winrate,
+                'bestCombo': f"×{st['bestCombo']}",
+                'fastest': fastest_text,
+            },
+            'bestRows': best_rows,
+            'achievements': ach_list,
+            'fx': self._finalize_effects(fx),
+        }
+
+    def reset_stats(self):
+        self.save = {
+            'sound': self.save['sound'],
+            'best': {},
+            'stats': {'games': 0, 'wins': 0, 'losses': 0, 'totalScore': 0, 'bestCombo': 0, 'fastest': None},
+            'ach': {},
+        }
+        fx = self._empty_effects()
+        fx['persist'] = True
+        fx['toasts'].append({'msg': 'Statistics reset.', 'cls': 'err'})
+        return self._finalize_effects(fx)
+
+
+engine = None
+
+
+def py_init_engine(raw_save_json):
+    global engine
+    engine = MemoryMasterEngine(raw_save_json)
+    return json.dumps({
+        'sound': engine.get_sound(),
+        'menuBest': engine.get_menu_best(),
+        'modeCards': engine.get_mode_cards_data(),
+    })
+
+
+def py_get_menu_best():
+    return engine.get_menu_best()
+
+
+def py_get_mode_cards():
+    return json.dumps(engine.get_mode_cards_data())
+
+
+def py_select_mode(mode):
+    return json.dumps(engine.select_mode(mode))
+
+
+def py_toggle_sound():
+    return json.dumps(engine.toggle_sound())
+
+
+def py_new_game(mode, diff, now_ms):
+    return json.dumps(engine.new_game(mode, diff, now_ms))
+
+
+def py_tick(now_ms):
+    return json.dumps(engine.tick(now_ms))
+
+
+def py_pause_game(now_ms):
+    return json.dumps(engine.pause_game(now_ms))
+
+
+def py_resume_game(now_ms):
+    return json.dumps(engine.resume_game(now_ms))
+
+
+def py_is_active_game():
+    return bool(engine and engine.is_active_game())
+
+
+def py_has_unfinished_game():
+    return bool(engine and engine.has_unfinished_game())
+
+
+def py_quit_game():
+    return json.dumps(engine.quit_game())
+
+
+def py_on_card_click(idx, now_ms, epoch_ms):
+    return json.dumps(engine.on_card_click(int(idx), now_ms, epoch_ms))
+
+
+def py_do_hint(now_ms):
+    return json.dumps(engine.do_hint(now_ms))
+
+
+def py_do_shuffle(now_ms):
+    return json.dumps(engine.do_shuffle(now_ms))
+
+
+def py_run_wait(wait_id, run_id, now_ms, epoch_ms):
+    return json.dumps(engine.run_wait(int(wait_id), int(run_id), now_ms, epoch_ms))
+
+
+def py_get_stats(epoch_ms):
+    return json.dumps(engine.get_stats_data(epoch_ms))
+
+
+def py_reset_stats():
+    return json.dumps(engine.reset_stats())
+</script>
+
+<script>
+'use strict';
+/* =====================================================================
+   MEMORY MASTER — frontend UI + Pyodide bridge
+   ===================================================================== */
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const SAVE_KEY = 'memory_master_save_v1';
+function readLocalSaveRaw(){
+  try { return localStorage.getItem(SAVE_KEY) || ''; } catch(e){ return ''; }
+}
+function writeLocalSaveRaw(jsonStr){
+  try { if (jsonStr) localStorage.setItem(SAVE_KEY, jsonStr); } catch(e){}
+}
+function readInitialSoundFlag(){
+  try {
+    const raw = readLocalSaveRaw();
+    if (!raw) return true;
+    return JSON.parse(raw).sound !== false;
+  } catch(e){ return true; }
+}
+let soundEnabled = readInitialSoundFlag();
+
+/* ---------- audio (Web Audio synth) ---------- */
+let AC = null;
+function ac(){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; } catch(e){ return null; } }
+function tone(freq, dur, type, gain, delay){
+  if (!soundEnabled) return;
+  const ctx = ac(); if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + (delay || 0);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(gain || .1, t0 + .012);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + .05);
+  } catch(e){}
+}
+const sfx = {
+  click:  () => tone(520, .07, 'square', .05),
+  flip:   () => tone(340, .1, 'sine', .09),
+  match:  () => { tone(523, .16, 'sine', .11); tone(659, .18, 'sine', .1, .07); tone(784, .2, 'sine', .09, .14); },
+  combo:  n => tone(600 + n * 120, .12, 'triangle', .1, .05),
+  wrong:  () => { tone(220, .2, 'sawtooth', .07); tone(160, .25, 'sawtooth', .06, .08); },
+  win:    () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .22, 'sine', .11, i * .11)),
+  lose:   () => [440, 349, 262, 196].forEach((f, i) => tone(f, .28, 'sawtooth', .06, i * .16)),
+  seqOn:  i => tone(440 + i * 60, .22, 'sine', .12),
+};
+
+/* ---------- frontend UI state ---------- */
+let pyodide = null;
+let pyFns = {};
+let activeMode = null;
+let activeDiff = null;
+let activeCols = 4;
+let targetScore = 0;
+let displayScore = 0;
+let tickIv = null;
+const waitTimers = new Map();
+
+const pyReadyPromise = (async function initPyodideRuntime(){
+  try {
+    pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/' });
+    const pyCode = $('#python-game-engine').textContent;
+    await pyodide.runPythonAsync(pyCode);
+
+    const names = [
+      'py_init_engine', 'py_get_menu_best', 'py_get_mode_cards', 'py_select_mode',
+      'py_toggle_sound', 'py_new_game', 'py_tick', 'py_pause_game', 'py_resume_game',
+      'py_is_active_game', 'py_has_unfinished_game', 'py_quit_game', 'py_on_card_click',
+      'py_do_hint', 'py_do_shuffle', 'py_run_wait', 'py_get_stats', 'py_reset_stats',
+    ];
+    for (const n of names) pyFns[n] = pyodide.globals.get(n);
+
+    const initRes = JSON.parse(pyFns.py_init_engine(readLocalSaveRaw()));
+    soundEnabled = initRes.sound;
+    applySoundUI();
+    $('#menu-best').textContent = '🏆 Best: ' + initRes.menuBest;
+    renderModeCardsFromData(initRes.modeCards);
+    document.body.dataset.pyReady = 'true';
+    return true;
+  } catch(err){
+    console.error('Pyodide initialization failed:', err);
+    toast('Failed to initialize Python runtime. Check internet connection.', 'err');
+    return false;
+  }
+})();
+
+function callPyJson(name, ...args){
+  const fn = pyFns[name];
+  if (!fn) return null;
+  const raw = fn(...args);
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+}
+
+async function callPyAsync(name, ...args){
+  await pyReadyPromise;
+  return callPyJson(name, ...args);
+}
+
+/* ---------- screens ---------- */
+function show(id){
+  $$('.screen').forEach(s => s.classList.remove('active'));
+  $('#screen-' + id).classList.add('active');
+  if (id === 'menu'){
+    document.body.dataset.state = 'menu';
+    refreshMenuBest();
+  } else if (id === 'game'){
+    document.body.dataset.state = 'playing';
+  } else {
+    document.body.dataset.state = id;
+  }
+  window.scrollTo(0, 0);
+}
+
+/* ---------- toasts ---------- */
+function toast(msg, cls){
+  const el = document.createElement('div');
+  el.className = 'toast ' + (cls || '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 2600);
+}
+
+/* ---------- confirm dialog ---------- */
+let confirmCb = null;
+function confirmBox(title, msg, yesLabel, cb){
+  $('#confirm-title').textContent = title;
+  $('#confirm-msg').textContent = msg;
+  $('#confirm-yes').textContent = yesLabel;
+  confirmCb = cb;
+  $('#ov-confirm').classList.add('show');
+}
+function closeConfirm(){ $('#ov-confirm').classList.remove('show'); confirmCb = null; }
+$('#confirm-yes').addEventListener('click', () => { const cb = confirmCb; closeConfirm(); if (cb) cb(true); });
+$('#confirm-no').addEventListener('click', () => { closeConfirm(); if (confirmCb) confirmCb(false); });
+
+/* ---------- banner ---------- */
+let bannerT = null;
+function banner(text, cls, hold){
+  const b = $('#banner');
+  b.textContent = text;
+  b.className = cls || '';
+  void b.offsetWidth;
+  b.classList.add('pop');
+  if (bannerT) clearTimeout(bannerT);
+  bannerT = setTimeout(() => { b.className = ''; b.textContent = ''; }, hold || 1600);
+}
+
+/* ---------- score counter (animated) ---------- */
+setInterval(() => {
+  if (!$('#screen-game').classList.contains('active')) return;
+  if (displayScore !== targetScore){
+    const diff = targetScore - displayScore;
+    displayScore += Math.abs(diff) < 12 ? diff : Math.ceil(diff / 3);
+    $('#hud-score').textContent = displayScore;
+  }
+}, 30);
+
+/* ---------- sound toggle ---------- */
+function applySoundUI(){
+  const on = soundEnabled;
+  $('#btn-sound').textContent = on ? '🔊' : '🔇';
+  $('#btn-sound').classList.toggle('off', !on);
+  $('#btn-sound-menu').textContent = on ? '🔊' : '🔇';
+  $('#btn-sound-menu').classList.toggle('off', !on);
+  $('#btn-sound-pause').textContent = on ? '🔊 Sound: on' : '🔇 Sound: off';
+}
+async function toggleSound(){
+  const fx = await callPyAsync('py_toggle_sound');
+  if (fx) applyEffects(fx);
+}
+$('#btn-sound').addEventListener('click', toggleSound);
+$('#btn-sound-menu').addEventListener('click', toggleSound);
+$('#btn-sound-pause').addEventListener('click', toggleSound);
+
+/* ---------- mode & difficulty screens ---------- */
+function renderModeCardsFromData(cards){
+  $('#mode-cards').innerHTML = cards.map(m =>
+    `<button class="mode-card" style="--tc:${m.tint}" data-mode="${m.key}" data-testid="mode-card-${m.key}">
+       <span class="m-ic" aria-hidden="true">${m.icon}</span>
+       <h3>${m.name}</h3><p>${m.desc}</p>
+       <span class="m-best">🏆 Best: ${m.best}</span>
+     </button>`).join('');
+  $$('#mode-cards [data-mode]').forEach(b => b.addEventListener('click', async () => {
+    sfx.click();
+    await buildDiffCards(b.dataset.mode);
+    show('diff');
+  }));
+}
+
+async function buildModeCards(){
+  const cards = await callPyAsync('py_get_mode_cards');
+  if (cards) renderModeCardsFromData(cards);
+}
+
+async function buildDiffCards(mode){
+  const data = await callPyAsync('py_select_mode', mode);
+  if (!data) return;
+  $('#diff-title').textContent = data.modeName;
+  $('#diff-sub').textContent = data.modeDesc;
+  $('#diff-cards').innerHTML = data.diffs.map(d => {
+    const extra = d.extraType === 'time' ? `<span>⏱️ <b>${d.extraVal}s</b> limit</span>` :
+      d.extraType === 'moves' ? `<span>🎛️ <b>${d.extraVal}</b> move limit</span>` :
+      d.extraType === 'sequence' ? `<span>🧠 <b>${d.extraVal}</b> rounds</span>` :
+      d.extraType === 'hardcore' ? `<span>💀 <b>3</b> mistakes max · preview <b>${d.extraVal}s</b></span>` :
+      `<span>👁️ preview <b>${d.extraVal}s</b></span>`;
+    return `<button class="diff-card" style="--tc:${d.tint}" data-diff="${d.key}" data-testid="diff-card-${d.key}">
+      <h3>${d.name}</h3>
+      <div class="d-meta"><span>▦ <b>${d.cols}×${d.rows}</b> grid</span><span>👥 <b>${d.pairs}</b> pairs</span>${extra}
+      <span>🏆 best <b>${d.best}</b></span></div>
+    </button>`;
+  }).join('');
+  $$('#diff-cards [data-diff]').forEach(b => b.addEventListener('click', () => {
+    sfx.click();
+    newGame(data.mode, b.dataset.diff);
+  }));
+}
+
+$('#mode-back').addEventListener('click', () => { sfx.click(); show('menu'); });
+$('#diff-back').addEventListener('click', () => { sfx.click(); show('mode'); });
+
+/* ---------- timer & wait scheduler bridge ---------- */
+function clearBrowserTimers(){
+  if (tickIv){ clearInterval(tickIv); tickIv = null; }
+  for (const [, handle] of waitTimers) clearTimeout(handle);
+  waitTimers.clear();
+  window.removeEventListener('beforeunload', beforeUnloadGuard);
+}
+
+function pauseBrowserWaits(){
+  for (const [, handle] of waitTimers) clearTimeout(handle);
+  waitTimers.clear();
+}
+
+function scheduleWaitItems(items){
+  if (!items || !items.length) return;
+  items.forEach(item => {
+    const handle = setTimeout(() => {
+      waitTimers.delete(item.id);
+      if (!pyFns.py_run_wait) return;
+      const fx = callPyJson('py_run_wait', item.id, item.runId, performance.now(), Date.now());
+      if (fx) applyEffects(fx);
+    }, item.delayMs);
+    waitTimers.set(item.id, handle);
+  });
+}
+
+function startTick(){
+  if (tickIv) clearInterval(tickIv);
+  tickIv = setInterval(() => {
+    if (!pyFns.py_tick) return;
+    const fx = callPyJson('py_tick', performance.now());
+    if (fx) applyEffects(fx);
+  }, 200);
+}
+
+function beforeUnloadGuard(e){
+  if (pyFns.py_has_unfinished_game && pyFns.py_has_unfinished_game()){
+    e.preventDefault();
+    e.returnValue = '';
+  }
+}
+
+/* ---------- HUD & board rendering ---------- */
+function renderHUD(hud){
+  if (!hud) return;
+  activeCols = hud.cols;
+  targetScore = hud.score;
+  $('#hud-mode').textContent = hud.modeText;
+  $('#hud-diff').textContent = hud.diffText;
+  $('#hud-best').textContent = hud.best;
+
+  const mLab = $('#hud-moves-lab'), mVal = $('#hud-moves');
+  const tLab = $('#hud-timer-lab');
+  const pLab = $('#hud-pairs-lab'), pVal = $('#hud-pairs');
+
+  mLab.textContent = hud.movesLab;
+  mVal.className = hud.movesCls;
+  mVal.textContent = hud.movesVal;
+  tLab.textContent = hud.timerLab;
+  pLab.textContent = hud.pairsLab;
+  pVal.className = hud.pairsCls;
+  pVal.textContent = hud.pairsVal;
+
+  $('#hud-progress').style.width = hud.pct + '%';
+  $('#hud-progress-lab').textContent = hud.pct + '%';
+
+  if (hud.timerText !== null){
+    const tEl = $('#hud-timer');
+    tEl.textContent = hud.timerText;
+    tEl.classList.toggle('warn', Boolean(hud.timerWarn));
+  }
+}
+
+function buildBoard(deck, cols){
+  const board = $('#board');
+  board.style.setProperty('--cols', cols);
+  board.innerHTML = '';
+  deck.forEach(card => {
+    const i = card.idx;
+    const b = document.createElement('button');
+    b.className = 'card';
+    b.dataset.idx = i;
+    b.dataset.testid = 'card-' + i;
+    b.setAttribute('aria-label', 'Card ' + (i + 1));
+    b.innerHTML = `<span class="card-inner"><span class="face face-back" aria-hidden="true"></span>
+                   <span class="face face-front" aria-hidden="true">${card.emoji}</span></span>`;
+    b.addEventListener('click', () => onCardClick(i));
+    board.appendChild(b);
+  });
+}
+
+/* ---------- apply Python engine effects to DOM & audio ---------- */
+function applyEffects(fx){
+  if (!fx) return;
+
+  if (typeof fx.sound === 'boolean'){
+    soundEnabled = fx.sound;
+    applySoundUI();
+  }
+  if (fx.persist && fx.saveJson) writeLocalSaveRaw(fx.saveJson);
+
+  if (fx.clearTimers) clearBrowserTimers();
+  if (fx.pauseWaits) pauseBrowserWaits();
+  if (fx.resumeWaits) scheduleWaitItems(fx.resumeWaits);
+
+  if (fx.sfx && fx.sfx.length){
+    fx.sfx.forEach(item => {
+      const [name, ...args] = item;
+      if (name === 'tone') tone(...args);
+      else if (typeof sfx[name] === 'function') sfx[name](...args);
+    });
+  }
+
+  if (fx.cardOps && fx.cardOps.length){
+    fx.cardOps.forEach(op => {
+      const el = $(`[data-testid="card-${op.idx}"]`);
+      if (!el) return;
+      if (op.remove && op.remove.length) el.classList.remove(...op.remove);
+      if (op.add && op.add.length) el.classList.add(...op.add);
+      if (op.ariaLabel) el.setAttribute('aria-label', op.ariaLabel);
+    });
+  }
+
+  if (fx.shuffledSlots && fx.shuffledSlots.length){
+    fx.shuffledSlots.forEach(item => {
+      const front = $(`[data-testid="card-${item.idx}"] .face-front`);
+      if (front) front.textContent = item.emoji;
+      const card = $(`[data-testid="card-${item.idx}"]`);
+      if (card){
+        card.classList.remove('shuffling');
+        void card.offsetWidth;
+        card.classList.add('shuffling');
+      }
+    });
+  }
+
+  if (fx.scoreBump){
+    const el = $('#hud-score');
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+
+  if (fx.hud) renderHUD(fx.hud);
+  if (fx.banner){
+    const [text, cls, hold] = fx.banner;
+    banner(text, cls, hold);
+  }
+  if (fx.toasts && fx.toasts.length){
+    fx.toasts.forEach(t => toast(t.msg, t.cls));
+  }
+
+  if (fx.startTick) startTick();
+  if (fx.scheduleWaits && fx.scheduleWaits.length) scheduleWaitItems(fx.scheduleWaits);
+
+  if (fx.pauseOverlay === true){
+    $('#ov-pause').classList.add('show');
+    document.body.dataset.state = 'paused';
+  } else if (fx.pauseOverlay === false){
+    $('#ov-pause').classList.remove('show');
+    document.body.dataset.state = 'playing';
+  }
+
+  if (fx.endModal){
+    const m = fx.endModal;
+    document.body.dataset.state = 'gameover';
+    $('#end-title').textContent = m.title;
+    $('#end-title').className = m.win ? '' : 'lose';
+    $('#end-sub').textContent = m.sub;
+    $('#end-best-badge').innerHTML = m.isBest ? '<span class="new-best">🏆 NEW BEST SCORE</span>' : '';
+    if (m.win){
+      $('#end-breakdown').innerHTML = m.breakdown.map(([l, v]) => `<div><span>${l}</span><b>+${v}</b></div>`).join('') +
+        `<div class="total"><span>TOTAL</span><b>${m.score}</b></div>`;
+    } else {
+      $('#end-breakdown').innerHTML = m.rows.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('') +
+        `<div class="total"><span>SCORE</span><b>${m.score}</b></div>`;
+    }
+    targetScore = m.score;
+    displayScore = m.score;
+    $('#hud-score').textContent = m.score;
+    $('#end-score').textContent = m.score;
+    $('#ov-end').classList.add('show');
+  }
+
+  if (fx.confetti) confetti();
+}
+
+/* ---------- game actions ---------- */
+async function newGame(mode, diff){
+  activeMode = mode;
+  activeDiff = diff;
+  clearBrowserTimers();
+  const fx = await callPyAsync('py_new_game', mode, diff, performance.now());
+  if (!fx) return;
+  displayScore = 0;
+  targetScore = 0;
+  $('#hud-score').textContent = '0';
+  buildBoard(fx.deck, fx.hud.cols);
+  show('game');
+  window.addEventListener('beforeunload', beforeUnloadGuard);
+  applyEffects(fx);
+}
+
+async function pauseGame(){
+  const fx = await callPyAsync('py_pause_game', performance.now());
+  if (fx) applyEffects(fx);
+}
+async function resumeGame(){
+  const fx = await callPyAsync('py_resume_game', performance.now());
+  if (fx) applyEffects(fx);
+}
+$('#btn-pause').addEventListener('click', pauseGame);
+$('#btn-resume').addEventListener('click', resumeGame);
+
+async function quitToMenu(){
+  await pyReadyPromise;
+  const isActive = pyFns.py_is_active_game && pyFns.py_is_active_game();
+  const doQuit = () => {
+    const fx = callPyJson('py_quit_game');
+    if (fx) applyEffects(fx);
+    $('#ov-pause').classList.remove('show');
+    $('#ov-end').classList.remove('show');
+    buildModeCards();
+    show('menu');
+  };
+  if (isActive) confirmBox('Leave the game?', 'Your current run and its score will be lost.', 'Yes, quit', ok => ok && doQuit());
+  else doQuit();
+}
+
+async function restartGame(){
+  await pyReadyPromise;
+  const isActive = pyFns.py_is_active_game && pyFns.py_is_active_game();
+  const doRestart = () => {
+    $('#ov-pause').classList.remove('show');
+    $('#ov-end').classList.remove('show');
+    clearBrowserTimers();
+    if (activeMode && activeDiff) newGame(activeMode, activeDiff);
+  };
+  if (isActive) confirmBox('Restart?', 'Your current run and its score will be lost.', 'Yes, restart', ok => ok && doRestart());
+  else doRestart();
+}
+
+$('#btn-quit').addEventListener('click', () => { sfx.click(); $('#ov-pause').classList.remove('show'); quitToMenu(); });
+$('#btn-restart').addEventListener('click', () => { sfx.click(); $('#ov-pause').classList.remove('show'); restartGame(); });
+$('#pause-quit').addEventListener('click', quitToMenu);
+$('#pause-restart').addEventListener('click', restartGame);
+
+async function onCardClick(i){
+  const fx = await callPyAsync('py_on_card_click', i, performance.now(), Date.now());
+  if (fx) applyEffects(fx);
+}
+
+async function doHint(){
+  const fx = await callPyAsync('py_do_hint', performance.now());
+  if (fx) applyEffects(fx);
+}
+$('#btn-hint').addEventListener('click', doHint);
+
+async function doShuffle(){
+  const fx = await callPyAsync('py_do_shuffle', performance.now());
+  if (fx) applyEffects(fx);
+}
+$('#btn-shuffle').addEventListener('click', doShuffle);
+
+$('#btn-again').addEventListener('click', () => { sfx.click(); $('#ov-end').classList.remove('show'); newGame(activeMode, activeDiff); });
+$('#btn-diff').addEventListener('click', async () => {
+  sfx.click();
+  $('#ov-end').classList.remove('show');
+  const fx = await callPyAsync('py_quit_game');
+  if (fx) applyEffects(fx);
+  await buildDiffCards(activeMode);
+  show('diff');
+});
+$('#btn-menu').addEventListener('click', async () => {
+  sfx.click();
+  $('#ov-end').classList.remove('show');
+  const fx = await callPyAsync('py_quit_game');
+  if (fx) applyEffects(fx);
+  await buildModeCards();
+  show('menu');
+});
+
+/* ---------- statistics screen ---------- */
+async function renderStats(){
+  const data = await callPyAsync('py_get_stats', Date.now());
+  if (!data) return;
+  const st = data.stats;
+  $('#st-games').textContent = st.games;
+  $('#st-wins').textContent = st.wins;
+  $('#st-losses').textContent = st.losses;
+  $('#st-winrate').textContent = st.winrate;
+  $('#st-combo').textContent = st.bestCombo;
+  $('#st-fastest').textContent = st.fastest;
+  $('#best-table tbody').innerHTML = data.bestRows.length
+    ? data.bestRows.map(r => `<tr><td>${r.modeLabel}</td><td>${r.diffName}</td><td class="s">${r.score}</td></tr>`).join('')
+    : '<tr><td colspan="3" style="color:var(--muted)">No scores yet — go play!</td></tr>';
+  $('#ach-grid').innerHTML = data.achievements.map(a =>
+    `<div class="ach ${a.unlocked ? 'unlocked' : 'locked'}" data-testid="ach-${a.id}">
+       <span class="a-ic">${a.icon}</span><div><b>${a.name}</b><span class="sub">${a.desc}</span></div>
+     </div>`).join('');
+  if (data.fx) applyEffects(data.fx);
+}
+
+$('#btn-stats').addEventListener('click', async () => { sfx.click(); await renderStats(); show('stats'); });
+$('#stats-back').addEventListener('click', () => { sfx.click(); show('menu'); });
+$('#stats-reset').addEventListener('click', () => {
+  confirmBox('Reset all statistics?', 'Best scores, achievements and stats will be wiped. This cannot be undone.', 'Yes, reset', async ok => {
+    if (!ok) return;
+    const fx = await callPyAsync('py_reset_stats');
+    if (fx) applyEffects(fx);
+    await renderStats();
+  });
+});
+
+/* ---------- help ---------- */
+$('#btn-help').addEventListener('click', () => { sfx.click(); $('#ov-help').classList.add('show'); });
+$('#help-close').addEventListener('click', () => { sfx.click(); $('#ov-help').classList.remove('show'); });
+
+/* ---------- menu / play ---------- */
+$('#btn-play').addEventListener('click', async () => { sfx.click(); await buildModeCards(); show('mode'); });
+async function refreshMenuBest(){
+  await pyReadyPromise;
+  if (pyFns.py_get_menu_best){
+    $('#menu-best').textContent = '🏆 Best: ' + pyFns.py_get_menu_best();
+  }
+}
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){
+    if ($('#ov-help').classList.contains('show')){ $('#ov-help').classList.remove('show'); return; }
+    if ($('#ov-confirm').classList.contains('show')){ closeConfirm(); return; }
+    if ($('#screen-game').classList.contains('active') && pyFns.py_has_unfinished_game && pyFns.py_has_unfinished_game()){
+      $('#ov-pause').classList.contains('show') ? resumeGame() : pauseGame();
+    }
+    return;
+  }
+  if ((e.key === 'h' || e.key === 'H') && $('#screen-game').classList.contains('active')){ doHint(); return; }
+
+  if (!$('#ov-pause').classList.contains('show') && $('#screen-game').classList.contains('active') && e.key.startsWith('Arrow')){
+    const cards = $$('#board .card');
+    if (!cards.length) return;
+    const idx = cards.indexOf(document.activeElement);
+    if (idx === -1){ cards[0].focus(); e.preventDefault(); return; }
+    const cols = activeCols; let next = idx;
+    if (e.key === 'ArrowRight') next = idx + 1;
+    if (e.key === 'ArrowLeft')  next = idx - 1;
+    if (e.key === 'ArrowDown')  next = idx + cols;
+    if (e.key === 'ArrowUp')    next = idx - cols;
+    if (next >= 0 && next < cards.length){ cards[next].focus(); e.preventDefault(); }
+  }
+});
+
+/* ---------- confetti ---------- */
+function confetti(){
+  const cv = $('#confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ['#00F0FF', '#B026FF', '#FF007F', '#39FF14', '#FFB800', '#F0F4FF'];
+  const parts = [];
+  for (let i = 0; i < 170; i++) parts.push({
+    x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .4,
+    vx: (Math.random() - .5) * 3.2, vy: 2 + Math.random() * 4,
+    s: 4 + Math.random() * 7, c: colors[i % colors.length],
+    r: Math.random() * Math.PI, vr: (Math.random() - .5) * .25,
+  });
+  const t0 = Date.now();
+  (function frame(){
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    parts.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += .06; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c; ctx.globalAlpha = clampN(1 - (Date.now() - t0) / 4200, 0, 1);
+      ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); ctx.restore();
+    });
+    if (Date.now() - t0 < 4200) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  })();
+}
+
+/* ---------- ambient particles ---------- */
+(function particles(){
+  const bg = $('#bgfx');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 22; i++){
+    const d = document.createElement('span');
+    d.className = 'dot ' + (i % 3 === 1 ? 'p' : i % 3 === 2 ? 'm' : '');
+    const size = 2 + Math.random() * 4;
+    d.style.width = d.style.height = size + 'px';
+    d.style.left = Math.random() * 100 + 'vw';
+    d.style.opacity = .06 + Math.random() * .14;
+    d.style.animationDuration = 12 + Math.random() * 18 + 's';
+    d.style.animationDelay = -Math.random() * 24 + 's';
+    bg.appendChild(d);
+  }
+})();
+
+/* ---------- init ---------- */
+applySoundUI();
+</script>
+</body>
+</html>

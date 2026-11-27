@@ -1,0 +1,4059 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Triple Strike — Ultimate Classic Game Arena</title>
+  <meta name="description" content="Unified arcade arena featuring Tic Tac Toe, SOS Game, and Dots & Boxes with 2-4 local multiplayer, smart AI, tournament brackets, and statistics." />
+  <meta property="og:title" content="Triple Strike — Ultimate Classic Game Arena" />
+  <meta property="og:description" content="Unified arcade arena featuring Tic Tac Toe, SOS Game, and Dots & Boxes with 2-4 local multiplayer, smart AI, tournament brackets, and statistics." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+  <style>
+    :root {
+      --bg-dark: #070913;
+      --surface-1: #0e1322;
+      --surface-2: #161e36;
+      --surface-card: rgba(22, 30, 54, 0.78);
+      --border-glow: rgba(0, 242, 254, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --cyan: #00f2fe;
+      --cyan-glow: rgba(0, 242, 254, 0.4);
+      --purple: #b92b27;
+      --accent-purple: #9d4edd;
+      --accent-purple-glow: rgba(157, 78, 221, 0.4);
+      --p1: #00f2fe;
+      --p2: #a855f7;
+      --p3: #10b981;
+      --p4: #f97316;
+      --gold: #f59e0b;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(0, 242, 254, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(157, 78, 221, 0.08) 0%, transparent 40%),
+        linear-gradient(180deg, #070913 0%, #0a0e1c 100%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Ambient animated grid lines in background */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-size: 50px 50px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 9, 19, 0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #00f2fe 0%, #9d4edd 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(0, 242, 254, 0.4);
+    }
+
+    .brand-logo svg {
+      width: 24px;
+      height: 24px;
+      fill: #fff;
+    }
+
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      background: linear-gradient(to right, #00f2fe, #fff, #9d4edd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(0, 242, 254, 0.15);
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan-glow);
+    }
+
+    .icon-btn.active {
+      color: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Screen Views */
+    .view-section {
+      display: none;
+      animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .view-section.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Home Hero */
+    .hero-banner {
+      text-align: center;
+      padding: 30px 10px 40px;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 242, 254, 0.1);
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--cyan);
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      box-shadow: 0 0 16px rgba(0, 242, 254, 0.2);
+    }
+
+    .hero-title {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 900;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, #00f2fe 10%, #9d4edd 90%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-subtitle {
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      color: var(--text-muted);
+      letter-spacing: 2px;
+      font-weight: 500;
+      max-width: 600px;
+      margin: 0 auto 30px;
+    }
+
+    .hero-quick-bar {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      border: none;
+      text-transform: uppercase;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00f2fe 0%, #0284c7 100%);
+      color: #050b14;
+      box-shadow: 0 0 20px rgba(0, 242, 254, 0.35);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 0 30px rgba(0, 242, 254, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .btn-tournament {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #080a10;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-tournament:hover {
+      box-shadow: 0 0 30px rgba(245, 158, 11, 0.5);
+      transform: translateY(-2px);
+    }
+
+    /* 3 Game Cards Grid */
+    .game-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+
+    .game-card {
+      background: var(--surface-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      backdrop-filter: blur(12px);
+    }
+
+    .game-card:hover {
+      border-color: var(--card-accent, var(--cyan));
+      transform: translateY(-6px);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 24px var(--card-glow, var(--cyan-glow));
+    }
+
+    .game-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--card-accent, var(--cyan));
+      box-shadow: 0 0 12px var(--card-accent, var(--cyan));
+    }
+
+    .game-card-preview {
+      width: 100%;
+      height: 160px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: var(--radius-md);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .game-card-preview svg {
+      width: 80%;
+      height: 80%;
+    }
+
+    .game-card-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .game-card-desc {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 18px;
+      flex: 1;
+    }
+
+    .game-card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .game-tag {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Modal Architecture */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 12, 0.85);
+      backdrop-filter: blur(10px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+      animation: modalFade 0.25s ease forwards;
+    }
+
+    @keyframes modalFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-box {
+      background: #0f162c;
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 242, 254, 0.15);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+      position: relative;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .modal-title {
+      font-size: 1.3rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.5rem;
+      line-height: 1;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+
+    .modal-close:hover {
+      color: #fff;
+    }
+
+    /* Form Fields in Setup & Settings */
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .mode-pills {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .pill-btn.active {
+      background: rgba(0, 242, 254, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 242, 254, 0.25);
+    }
+
+    .player-inputs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .color-picker-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 0 8px currentColor;
+      flex-shrink: 0;
+    }
+
+    .text-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan-glow);
+    }
+
+    /* Universal Game Arena HUD */
+    .arena-container {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+      align-items: center;
+    }
+
+    .hud-bar {
+      width: 100%;
+      max-width: 680px;
+      background: var(--surface-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    .hud-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(0, 242, 254, 0.15);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      font-weight: 700;
+    }
+
+    .hud-timer {
+      font-family: monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #94a3b8;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Players Scoreboard Bar */
+    .scoreboard-strip {
+      width: 100%;
+      max-width: 680px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .player-card {
+      background: rgba(14, 19, 34, 0.8);
+      border: 2px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: all 0.25s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .player-card.active-turn {
+      border-color: var(--player-color, var(--cyan));
+      box-shadow: 0 0 20px var(--player-glow, var(--cyan-glow));
+      transform: translateY(-2px);
+    }
+
+    .player-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .player-card-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--player-color, #fff);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .player-initial-bubble {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--player-color, var(--cyan));
+      color: #070913;
+      font-size: 0.75rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .player-score-val {
+      font-size: 1.5rem;
+      font-weight: 900;
+      line-height: 1;
+      color: #fff;
+    }
+
+    .turn-pulsar {
+      display: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--player-color, var(--cyan));
+      box-shadow: 0 0 8px currentColor;
+      animation: turnBlink 1s infinite alternate;
+    }
+
+    .player-card.active-turn .turn-pulsar {
+      display: inline-block;
+    }
+
+    @keyframes turnBlink {
+      from { opacity: 0.3; transform: scale(0.8); }
+      to { opacity: 1; transform: scale(1.2); }
+    }
+
+    /* Status Banner */
+    .status-banner {
+      width: 100%;
+      max-width: 680px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* Board Area Wrapper */
+    .board-stage {
+      width: 100%;
+      max-width: 520px;
+      margin: 10px auto;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* ========================================= */
+    /* 1. TIC TAC TOE STYLES                     */
+    /* ========================================= */
+    .ttt-grid {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 12px;
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+
+    .ttt-grid.grid-3 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+    }
+
+    .ttt-grid.grid-4 {
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .ttt-cell {
+      background: rgba(14, 19, 34, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(2rem, 8vw, 3.8rem);
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .ttt-grid.grid-4 .ttt-cell {
+      font-size: clamp(1.5rem, 6vw, 2.8rem);
+    }
+
+    .ttt-cell:hover:not(.occupied) {
+      background: rgba(0, 242, 254, 0.1);
+      border-color: var(--cyan);
+      box-shadow: 0 0 15px var(--cyan-glow);
+      transform: scale(1.02);
+    }
+
+    .ttt-cell.winning {
+      animation: winGlow 1s infinite alternate;
+      border-color: #fff;
+    }
+
+    @keyframes winGlow {
+      from { box-shadow: 0 0 10px currentColor; transform: scale(1); }
+      to { box-shadow: 0 0 30px currentColor; transform: scale(1.04); }
+    }
+
+    /* ========================================= */
+    /* 2. SOS GAME STYLES                        */
+    /* ========================================= */
+    .sos-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 8px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .letter-toggle-group {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 4px;
+    }
+
+    .letter-toggle-btn {
+      width: 48px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 1.25rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .letter-toggle-btn.active {
+      background: var(--cyan);
+      color: #070913;
+      box-shadow: 0 0 16px var(--cyan-glow);
+    }
+
+    .sos-stage-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 1 / 1;
+    }
+
+    .sos-grid {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      gap: 6px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      z-index: 1;
+    }
+
+    .sos-cell {
+      background: rgba(14, 19, 34, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      color: #fff;
+    }
+
+    .sos-cell:hover:not(.occupied) {
+      background: rgba(0, 242, 254, 0.15);
+      border-color: var(--cyan);
+    }
+
+    /* SVG overlay for SOS sequence lines */
+    .sos-svg-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* ========================================= */
+    /* 3. DOTS AND BOXES STYLES                  */
+    /* ========================================= */
+    .dnb-stage-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 1 / 1;
+      background: rgba(14, 19, 34, 0.85);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dnb-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .dnb-edge {
+      cursor: pointer;
+      transition: stroke 0.2s, stroke-width 0.2s;
+    }
+
+    .dnb-edge.open:hover {
+      stroke: rgba(0, 242, 254, 0.5) !important;
+      stroke-dasharray: 4, 4;
+    }
+
+    .dnb-box-rect {
+      transition: fill 0.3s ease, transform 0.3s ease;
+    }
+
+    .dnb-box-text {
+      font-weight: 900;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0); opacity: 0; }
+      70% { transform: scale(1.2); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Tournament View */
+    .tournament-card {
+      background: var(--surface-card);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.1);
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto 20px;
+    }
+
+    .tournament-round-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #f59e0b;
+      font-weight: 800;
+      font-size: 0.8rem;
+      border-radius: 9999px;
+      margin-bottom: 12px;
+    }
+
+    .series-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .series-player-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .series-pips {
+      display: flex;
+      gap: 8px;
+    }
+
+    .series-pip {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      transition: all 0.3s;
+    }
+
+    .series-pip.won {
+      background: var(--pip-color, var(--gold));
+      border-color: #fff;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    /* Statistics Table */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .stat-lbl {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      header {
+        padding: 8px 12px;
+      }
+      .brand-title {
+        font-size: 0.95rem;
+      }
+      .icon-btn {
+        width: 36px;
+        height: 36px;
+      }
+      main {
+        padding: 12px 8px;
+      }
+      .hud-bar {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .hud-title {
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+      .hud-badge {
+        font-size: 0.65rem;
+        padding: 2px 6px;
+      }
+      .hud-timer {
+        font-size: 0.9rem;
+        padding: 3px 6px;
+      }
+      .hud-controls {
+        gap: 4px;
+      }
+      .hud-controls .icon-btn {
+        width: 32px;
+        height: 32px;
+      }
+      .game-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand" id="brandBtn" role="button" aria-label="Go to Home Screen">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">TRIPLE STRIKE</div>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <button class="icon-btn" id="btnAudioToggle" aria-label="Toggle Sound Effects" title="Toggle Sound">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btnTournamentMenu" aria-label="Open Tournament Mode" title="Tournament Mode">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+          <path d="M4 22h16"></path>
+          <path d="M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34"></path>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path>
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btnStatsMenu" aria-label="Open Statistics & Leaderboard" title="Statistics">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btnHowToPlayMenu" aria-label="Open How To Play Guide" title="How To Play">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btnSettingsMenu" aria-label="Open Settings" title="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- VIEW 1: HOME DASHBOARD -->
+    <section class="view-section active" id="viewHome">
+      <div class="hero-banner">
+        <div class="hero-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          ULTIMATE CLASSIC MULTIPLAYER
+        </div>
+        <h1 class="hero-title">TRIPLE <span>STRIKE</span></h1>
+        <p class="hero-subtitle">THREE GAMES. ONE ARENA. ENDLESS STRATEGY.</p>
+
+        <div class="hero-quick-bar">
+          <button class="btn btn-primary" id="btnQuickPlay" aria-label="Quick Play Tic Tac Toe">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            PLAY NOW
+          </button>
+          <button class="btn btn-tournament" id="btnHomeTournament" aria-label="Launch Tournament Mode">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+              <path d="M4 22h16"></path>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path>
+            </svg>
+            TOURNAMENT MODE
+          </button>
+          <button class="btn btn-secondary" id="btnHomeStats" aria-label="View Statistics">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            STATISTICS
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 INTERACTIVE GAME CARDS -->
+      <div class="game-cards-grid">
+        <!-- CARD 1: TIC TAC TOE -->
+        <div class="game-card" style="--card-accent: #00f2fe; --card-glow: rgba(0, 242, 254, 0.35);">
+          <div class="game-card-preview">
+            <svg viewBox="0 0 200 140">
+              <line x1="68" y1="15" x2="68" y2="125" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+              <line x1="132" y1="15" x2="132" y2="125" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+              <line x1="15" y1="52" x2="185" y2="52" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+              <line x1="15" y1="92" x2="185" y2="92" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+              <!-- X mark -->
+              <line x1="26" y1="22" x2="56" y2="44" stroke="#00f2fe" stroke-width="6" stroke-linecap="round"/>
+              <line x1="56" y1="22" x2="26" y2="44" stroke="#00f2fe" stroke-width="6" stroke-linecap="round"/>
+              <!-- O mark -->
+              <circle cx="100" cy="72" r="16" stroke="#a855f7" stroke-width="5" fill="none"/>
+              <!-- Triangle mark for 3P -->
+              <polygon points="166,22 182,46 150,46" stroke="#10b981" stroke-width="4" fill="none"/>
+              <!-- Strike win line -->
+              <line x1="20" y1="22" x2="180" y2="120" stroke="#00f2fe" stroke-width="4" stroke-dasharray="6,4"/>
+            </svg>
+          </div>
+          <h2 class="game-card-title">TIC TAC TOE</h2>
+          <p class="game-card-desc">The timeless grid conquest expanded with 3×3 &amp; 4×4 variants, supporting up to 4 local players and Minimax tactical AI.</p>
+          <div class="game-card-tags">
+            <span class="game-tag">2-4 Players</span>
+            <span class="game-tag">vs AI</span>
+            <span class="game-tag">3×3 &amp; 4×4</span>
+          </div>
+          <button class="btn btn-primary" data-launch-game="ttt" aria-label="Play Tic Tac Toe">PLAY TIC TAC TOE</button>
+        </div>
+
+        <!-- CARD 2: SOS GAME -->
+        <div class="game-card" style="--card-accent: #a855f7; --card-glow: rgba(168, 85, 247, 0.35);">
+          <div class="game-card-preview">
+            <svg viewBox="0 0 200 140">
+              <rect x="25" y="20" width="46" height="46" rx="8" fill="#131b2e" stroke="#1e293b" stroke-width="2"/>
+              <text x="48" y="52" fill="#00f2fe" font-size="28" font-weight="900" text-anchor="middle">S</text>
+              <rect x="77" y="20" width="46" height="46" rx="8" fill="#131b2e" stroke="#1e293b" stroke-width="2"/>
+              <text x="100" y="52" fill="#a855f7" font-size="28" font-weight="900" text-anchor="middle">O</text>
+              <rect x="129" y="20" width="46" height="46" rx="8" fill="#131b2e" stroke="#1e293b" stroke-width="2"/>
+              <text x="152" y="52" fill="#00f2fe" font-size="28" font-weight="900" text-anchor="middle">S</text>
+              <!-- Glowing strike connector -->
+              <line x1="30" y1="43" x2="170" y2="43" stroke="#a855f7" stroke-width="5" stroke-linecap="round"/>
+              <rect x="77" y="74" width="46" height="46" rx="8" fill="#131b2e" stroke="#1e293b" stroke-width="2"/>
+              <text x="100" y="106" fill="#10b981" font-size="28" font-weight="900" text-anchor="middle">S</text>
+            </svg>
+          </div>
+          <h2 class="game-card-title">SOS GAME</h2>
+          <p class="game-card-desc">Tactical letter combat on dynamic grids up to 8×8. Form S-O-S in all directions, seize bonus turns, and dominate the scoreboard.</p>
+          <div class="game-card-tags">
+            <span class="game-tag">2-4 Players</span>
+            <span class="game-tag">vs AI</span>
+            <span class="game-tag">3×3 to 8×8 Grids</span>
+          </div>
+          <button class="btn btn-primary" data-launch-game="sos" aria-label="Play SOS Game">PLAY SOS GAME</button>
+        </div>
+
+        <!-- CARD 3: DOTS AND BOXES -->
+        <div class="game-card" style="--card-accent: #10b981; --card-glow: rgba(16, 185, 129, 0.35);">
+          <div class="game-card-preview">
+            <svg viewBox="0 0 200 140">
+              <!-- Completed Box -->
+              <rect x="75" y="35" width="50" height="50" rx="4" fill="rgba(16, 185, 129, 0.3)" stroke="#10b981" stroke-width="3"/>
+              <text x="100" y="65" fill="#10b981" font-size="22" font-weight="900" text-anchor="middle">R</text>
+              <!-- Connecting lines -->
+              <line x1="25" y1="35" x2="75" y2="35" stroke="#00f2fe" stroke-width="4"/>
+              <line x1="75" y1="85" x2="125" y2="85" stroke="#10b981" stroke-width="4"/>
+              <line x1="125" y1="35" x2="175" y2="35" stroke="#334155" stroke-width="3" stroke-dasharray="4,4"/>
+              <!-- Dots -->
+              <circle cx="25" cy="35" r="5" fill="#fff"/>
+              <circle cx="75" cy="35" r="5" fill="#fff"/>
+              <circle cx="125" cy="35" r="5" fill="#fff"/>
+              <circle cx="175" cy="35" r="5" fill="#fff"/>
+              <circle cx="25" cy="85" r="5" fill="#fff"/>
+              <circle cx="75" cy="85" r="5" fill="#fff"/>
+              <circle cx="125" cy="85" r="5" fill="#fff"/>
+              <circle cx="175" cy="85" r="5" fill="#fff"/>
+            </svg>
+          </div>
+          <h2 class="game-card-title">DOTS AND BOXES</h2>
+          <p class="game-card-desc">Connect coordinate dots, complete territorial boxes, trigger multi-box chain reactions, and claim the arena square by square.</p>
+          <div class="game-card-tags">
+            <span class="game-tag">2-4 Players</span>
+            <span class="game-tag">vs AI</span>
+            <span class="game-tag">2×2 to 8×8 Grids</span>
+          </div>
+          <button class="btn btn-primary" data-launch-game="dnb" aria-label="Play Dots and Boxes">PLAY DOTS &amp; BOXES</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: ARENA GAMEPLAY VIEW (Universal HUD + Active Game Board) -->
+    <section class="view-section" id="viewArena">
+      <div class="arena-container">
+        <!-- HUD BAR -->
+        <div class="hud-bar">
+          <div class="hud-info">
+            <button class="icon-btn" id="btnArenaBack" aria-label="Exit Game to Menu" title="Back to Menu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+            </button>
+            <div>
+              <div class="hud-title" id="arenaGameTitle">TIC TAC TOE</div>
+              <span class="hud-badge" id="arenaGridBadge">3×3 GRID</span>
+            </div>
+          </div>
+
+          <div class="hud-timer" id="arenaTimer" aria-label="Game Timer">00:00</div>
+
+          <div class="hud-controls">
+            <button class="icon-btn" id="btnArenaUndo" aria-label="Undo Move" title="Undo Move">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 7v6h6"></path>
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btnArenaRestart" aria-label="Restart Match" title="Restart Match">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btnArenaPause" aria-label="Pause Game" title="Pause Game">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btnArenaHelp" aria-label="How to play this game" title="Rules">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- SCOREBOARD STRIP -->
+        <div class="scoreboard-strip" id="arenaScoreboard">
+          <!-- Dynamically populated player cards -->
+        </div>
+
+        <!-- STATUS BANNER -->
+        <div class="status-banner" id="arenaStatusBanner">
+          <span class="turn-pulsar" style="--player-color: var(--cyan)"></span>
+          <span id="arenaStatusText">PLAYER 1'S TURN</span>
+        </div>
+
+        <!-- GAME SPECIFIC EXTRA CONTROLS (SOS S/O switch) -->
+        <div class="sos-controls-bar" id="sosControlsBar" style="display: none;">
+          <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">LETTER:</span>
+          <div class="letter-toggle-group">
+            <button class="letter-toggle-btn active" id="btnLetterS" aria-label="Place S">S</button>
+            <button class="letter-toggle-btn" id="btnLetterO" aria-label="Place O">O</button>
+          </div>
+        </div>
+
+        <!-- GAME BOARD STAGE -->
+        <div class="board-stage" id="boardStage">
+          <!-- Active board rendered here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: TOURNAMENT VIEW -->
+    <section class="view-section" id="viewTournament">
+      <div class="tournament-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span class="tournament-round-badge" id="tournSeriesBadge">BEST OF 5 SERIES</span>
+          <span class="hud-badge" id="tournGameTypeBadge">TIC TAC TOE</span>
+        </div>
+        <h2 style="font-size: 1.6rem; font-weight: 900; margin-bottom: 6px;">TOURNAMENT ARENA</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">First player to reach the series win threshold is crowned Champion!</p>
+
+        <div class="series-bars" id="tournSeriesBars">
+          <!-- Player series score progress -->
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: 24px;">
+          <button class="btn btn-primary" id="btnTournPlayNext" style="flex: 1;" aria-label="Play Next Round">START ROUND</button>
+          <button class="btn btn-secondary" id="btnTournSetupNew" aria-label="New Tournament Config">NEW SERIES</button>
+          <button class="btn btn-secondary" id="btnTournBackHome" aria-label="Exit to Home">HOME</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================= -->
+  <!-- MODALS                                    -->
+  <!-- ========================================= -->
+
+  <!-- MODAL 1: GAME SETUP MODAL -->
+  <div class="modal-overlay" id="modalSetup">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalSetupTitle">GAME SETUP</h3>
+        <button class="modal-close" data-close-modal="modalSetup" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">PLAY MODE</label>
+        <div class="mode-pills" id="setupPlayerModePills">
+          <button class="pill-btn active" data-mode="2">2 PLAYERS</button>
+          <button class="pill-btn" data-mode="3">3 PLAYERS</button>
+          <button class="pill-btn" data-mode="4">4 PLAYERS</button>
+          <button class="pill-btn" data-mode="ai">VS AI</button>
+        </div>
+      </div>
+
+      <!-- AI Difficulty (shown when vs AI selected) -->
+      <div class="form-group" id="setupAiDiffGroup" style="display: none;">
+        <label class="form-label">AI DIFFICULTY</label>
+        <div class="mode-pills" id="setupAiDiffPills">
+          <button class="pill-btn" data-diff="easy">ROOKIE (EASY)</button>
+          <button class="pill-btn active" data-diff="medium">TACTICAL (MED)</button>
+          <button class="pill-btn" data-diff="hard">MASTER (HARD)</button>
+        </div>
+      </div>
+
+      <!-- Grid Size Selector (Adapts to current game) -->
+      <div class="form-group" id="setupGridSizeGroup">
+        <label class="form-label">GRID SIZE</label>
+        <div class="mode-pills" id="setupGridPills">
+          <!-- populated dynamically per game -->
+        </div>
+      </div>
+
+      <!-- Player Profiles / Names / Colors -->
+      <div class="form-group">
+        <label class="form-label">PLAYER NAMES &amp; COLOURS</label>
+        <div class="player-inputs-list" id="setupPlayerInputsList">
+          <!-- Dynamically populated based on player count -->
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 12px; margin-top: 24px;">
+        <button class="btn btn-primary" id="btnStartGameConfirmed" style="flex: 1;" aria-label="Start Match">START MATCH</button>
+        <button class="btn btn-secondary" data-close-modal="modalSetup" aria-label="Cancel">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: TOURNAMENT SETUP MODAL -->
+  <div class="modal-overlay" id="modalTournSetup">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">NEW TOURNAMENT</h3>
+        <button class="modal-close" data-close-modal="modalTournSetup" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">SELECT GAME</label>
+        <div class="mode-pills" id="tournGameSelectPills">
+          <button class="pill-btn active" data-tourn-game="ttt">TIC TAC TOE</button>
+          <button class="pill-btn" data-tourn-game="sos">SOS GAME</button>
+          <button class="pill-btn" data-tourn-game="dnb">DOTS &amp; BOXES</button>
+          <button class="pill-btn" data-tourn-game="triathlon">TRIATHLON (ROTATE)</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">SERIES LENGTH</label>
+        <div class="mode-pills" id="tournLengthPills">
+          <button class="pill-btn active" data-best-of="3">BEST OF 3</button>
+          <button class="pill-btn" data-best-of="5">BEST OF 5</button>
+          <button class="pill-btn" data-best-of="7">BEST OF 7</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">PARTICIPANTS</label>
+        <div class="mode-pills" id="tournPlayerCountPills">
+          <button class="pill-btn active" data-tourn-count="2">2 PLAYERS</button>
+          <button class="pill-btn" data-tourn-count="3">3 PLAYERS</button>
+          <button class="pill-btn" data-tourn-count="4">4 PLAYERS</button>
+          <button class="pill-btn" data-tourn-count="ai">VS AI</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">PLAYER NAMES</label>
+        <div class="player-inputs-list" id="tournPlayerInputsList">
+          <!-- Configured players -->
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 12px; margin-top: 24px;">
+        <button class="btn btn-tournament" id="btnStartTournConfirmed" style="flex: 1;" aria-label="Launch Series">LAUNCH TOURNAMENT</button>
+        <button class="btn btn-secondary" data-close-modal="modalTournSetup" aria-label="Cancel">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: STATISTICS & LEADERBOARD -->
+  <div class="modal-overlay" id="modalStats">
+    <div class="modal-box" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3 class="modal-title">STATISTICS &amp; CAREER</h3>
+        <button class="modal-close" data-close-modal="modalStats" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statTotalMatches">0</div>
+          <div class="stat-lbl">Matches Played</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statTotalWins" style="color: var(--cyan);">0</div>
+          <div class="stat-lbl">Total Wins</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statTotalDraws" style="color: #94a3b8;">0</div>
+          <div class="stat-lbl">Draws</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statTttWinRate" style="color: #a855f7;">0%</div>
+          <div class="stat-lbl">Tic Tac Toe Win %</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statHighestSos" style="color: #10b981;">0</div>
+          <div class="stat-lbl">Max SOS in Match</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statHighestDnb" style="color: #f97316;">0</div>
+          <div class="stat-lbl">Max Boxes Captured</div>
+        </div>
+      </div>
+
+      <h4 style="font-size: 0.95rem; font-weight: 800; color: #fff; margin-bottom: 10px;">RECENT MATCH HISTORY</h4>
+      <div class="history-list" id="statsHistoryList">
+        <div style="text-align: center; color: var(--text-muted); padding: 20px;">No matches recorded yet. Play a game to record stats!</div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
+        <button class="btn btn-secondary" id="btnResetStats" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" aria-label="Reset All Statistics">RESET STATS</button>
+        <button class="btn btn-primary" data-close-modal="modalStats" aria-label="Close stats">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: SETTINGS -->
+  <div class="modal-overlay" id="modalSettings">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">SETTINGS</h3>
+        <button class="modal-close" data-close-modal="modalSettings" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">AUDIO PREFERENCES</label>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+            <span>Sound Effects (SFX)</span>
+            <input type="checkbox" id="settingSfx" checked style="width: 20px; height: 20px; accent-color: var(--cyan);">
+          </label>
+          <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+            <span>Chiptune Ambient BGM</span>
+            <input type="checkbox" id="settingBgm" style="width: 20px; height: 20px; accent-color: var(--cyan);">
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">VISUAL EFFECTS</label>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+            <span>Glowing Neon Animations</span>
+            <input type="checkbox" id="settingAnimations" checked style="width: 20px; height: 20px; accent-color: var(--cyan);">
+          </label>
+          <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+            <span>Confirm before restart</span>
+            <input type="checkbox" id="settingConfirmRestart" checked style="width: 20px; height: 20px; accent-color: var(--cyan);">
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">DEFAULT AI DIFFICULTY</label>
+        <div class="mode-pills" id="settingsAiPills">
+          <button class="pill-btn" data-default-ai="easy">EASY</button>
+          <button class="pill-btn active" data-default-ai="medium">MEDIUM</button>
+          <button class="pill-btn" data-default-ai="hard">HARD</button>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
+        <button class="btn btn-secondary" id="btnResetAllData" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" aria-label="Clear All Storage">CLEAR ALL DATA</button>
+        <button class="btn btn-primary" data-close-modal="modalSettings" aria-label="Save Settings">SAVE &amp; CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: HOW TO PLAY -->
+  <div class="modal-overlay" id="modalHowToPlay">
+    <div class="modal-box" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3 class="modal-title">HOW TO PLAY</h3>
+        <button class="modal-close" data-close-modal="modalHowToPlay" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 18px; font-size: 0.9rem; line-height: 1.6; color: #cbd5e1;">
+        <div>
+          <h4 style="color: var(--cyan); font-weight: 800; font-size: 1.05rem; margin-bottom: 4px;">1. TIC TAC TOE</h4>
+          <p>Players take turns placing their unique symbol on the grid. In 2-Player, standard X and O are used. In 3 and 4-Player modes, Δ and □ join the battle! In 3×3, form 3 consecutive symbols. In 4×4, connect 4 consecutive symbols horizontally, vertically, or diagonally to win.</p>
+        </div>
+
+        <div>
+          <h4 style="color: #a855f7; font-weight: 800; font-size: 1.05rem; margin-bottom: 4px;">2. SOS STRATEGY</h4>
+          <p>On each turn, choose either letter <strong>S</strong> or <strong>O</strong> and place it into an empty cell. Whenever your placement creates an "S-O-S" sequence (horizontal, vertical, or either diagonal), you score +1 point per sequence formed and earn an <strong>EXTRA TURN</strong>! The game concludes when the grid is filled. Highest score wins.</p>
+        </div>
+
+        <div>
+          <h4 style="color: #10b981; font-weight: 800; font-size: 1.05rem; margin-bottom: 4px;">3. DOTS AND BOXES</h4>
+          <p>Take turns clicking an open edge between two adjacent dots. When a player connects the 4th line enclosing a 1×1 square, that box is claimed with their player initial and colour, awarding +1 point and an <strong>EXTRA TURN</strong>! Plan ahead to avoid giving opponents easy 3-sided boxes, and trigger massive multi-box chain reactions.</p>
+        </div>
+
+        <div>
+          <h4 style="color: #f59e0b; font-weight: 800; font-size: 1.05rem; margin-bottom: 4px;">TOURNAMENT &amp; CONTROLS</h4>
+          <p>Compete in Best of 3, 5, or 7 series. Use <strong>UNDO</strong> to step back an erroneous move (with smart AI pair undo), <strong>RESTART</strong> to reset the board, and <strong>PAUSE</strong> anytime. All career scores and records persist automatically.</p>
+        </div>
+      </div>
+
+      <div style="text-align: right; margin-top: 24px;">
+        <button class="btn btn-primary" data-close-modal="modalHowToPlay" aria-label="Got it">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: PAUSE MODAL -->
+  <div class="modal-overlay" id="modalPause">
+    <div class="modal-box" style="max-width: 420px; text-align: center;">
+      <h3 style="font-size: 1.6rem; font-weight: 900; margin-bottom: 8px;">GAME PAUSED</h3>
+      <p style="color: var(--text-muted); margin-bottom: 24px;">Take a breather or adjust game settings.</p>
+
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button class="btn btn-primary" id="btnPauseResume" aria-label="Resume Game">RESUME PLAY</button>
+        <button class="btn btn-secondary" id="btnPauseRestart" aria-label="Restart Match">RESTART MATCH</button>
+        <button class="btn btn-secondary" id="btnPauseSettings" aria-label="Open Settings">SETTINGS</button>
+        <button class="btn btn-secondary" id="btnPauseExit" aria-label="Exit to Menu">EXIT TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: GAME OVER / WINNER MODAL -->
+  <div class="modal-overlay" id="modalGameOver">
+    <div class="modal-box" style="max-width: 460px; text-align: center;">
+      <div id="gameOverIcon" style="margin-bottom: 12px; font-size: 3rem;">🏆</div>
+      <h3 id="gameOverTitle" style="font-size: 1.8rem; font-weight: 900; margin-bottom: 6px;">RONAK WINS!</h3>
+      <p id="gameOverSubtext" style="color: var(--text-muted); margin-bottom: 20px;">Spectacular tactical mastery!</p>
+
+      <div id="gameOverScoreSummary" style="background: rgba(0, 0, 0, 0.3); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 24px;">
+        <!-- Scores summary -->
+      </div>
+
+      <div style="display: flex; gap: 12px;">
+        <button class="btn btn-primary" id="btnGameOverRematch" style="flex: 1;" aria-label="Play Again">PLAY AGAIN</button>
+        <button class="btn btn-secondary" id="btnGameOverMenu" aria-label="Return to Main Menu">MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 8: CONFIRMATION MODAL -->
+  <div class="modal-overlay" id="modalConfirm">
+    <div class="modal-box" style="max-width: 400px; text-align: center;">
+      <h3 id="confirmTitle" style="font-size: 1.3rem; font-weight: 800; margin-bottom: 8px;">CONFIRM ACTION</h3>
+      <p id="confirmDesc" style="color: var(--text-muted); margin-bottom: 24px;">Are you sure you want to proceed?</p>
+
+      <div style="display: flex; gap: 12px;">
+        <button class="btn btn-primary" id="btnConfirmYes" style="flex: 1;" aria-label="Confirm Yes">YES</button>
+        <button class="btn btn-secondary" id="btnConfirmNo" style="flex: 1;" aria-label="Confirm No">NO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================= -->
+  <!-- PYTHON GAME BACKEND (PYODIDE)             -->
+  <!-- ========================================= -->
+  <script id="python-game-engine" type="text/python">
+import json
+import math
+import random
+
+DEFAULT_COLORS = ['#00f2fe', '#a855f7', '#10b981', '#f97316']
+DEFAULT_SYMBOLS_TTT = ['X', 'O', 'Δ', '□']
+DEFAULT_NAMES = ['Ronak', 'Rahul', 'Aman', 'Aryan']
+
+GAME_TITLES = {
+    'ttt': 'TIC TAC TOE',
+    'sos': 'SOS GAME',
+    'dnb': 'DOTS AND BOXES',
+}
+
+TOURNAMENT_GAME_NAMES = {
+    'ttt': 'TIC TAC TOE',
+    'sos': 'SOS GAME',
+    'dnb': 'DOTS & BOXES',
+    'triathlon': 'TRIATHLON (ROTATE)',
+}
+
+GAME_DISPLAY_NAMES = {
+    'ttt': 'Tic Tac Toe',
+    'sos': 'SOS Game',
+    'dnb': 'Dots & Boxes',
+}
+
+GRID_SIZE_OPTIONS = {
+    'ttt': {
+        'default': 3,
+        'sizes': [{'label': '3×3', 'size': 3}, {'label': '4×4', 'size': 4}],
+    },
+    'sos': {
+        'default': 5,
+        'sizes': [
+            {'label': '3×3', 'size': 3},
+            {'label': '4×4', 'size': 4},
+            {'label': '5×5', 'size': 5},
+            {'label': '6×6', 'size': 6},
+            {'label': '7×7', 'size': 7},
+            {'label': '8×8', 'size': 8},
+        ],
+    },
+    'dnb': {
+        'default': 3,
+        'sizes': [
+            {'label': '2×2', 'size': 2},
+            {'label': '3×3', 'size': 3},
+            {'label': '4×4', 'size': 4},
+            {'label': '5×5', 'size': 5},
+            {'label': '6×6', 'size': 6},
+        ],
+    },
+}
+
+
+def js_round(value):
+    return int(math.floor(float(value) + 0.5))
+
+
+def default_stats():
+    return {
+        'totalMatches': 0,
+        'totalWins': 0,
+        'totalDraws': 0,
+        'tttMatches': 0,
+        'tttWins': 0,
+        'highestSosMatch': 0,
+        'totalSosSequences': 0,
+        'highestDnbMatch': 0,
+        'totalDnbBoxes': 0,
+        'recentMatches': [],
+    }
+
+
+def default_settings():
+    return {
+        'sfx': True,
+        'bgm': False,
+        'animations': True,
+        'confirmRestart': True,
+        'defaultAiDiff': 'medium',
+    }
+
+
+def check_tic_tac_toe_win(board, n, win_length):
+    # Rows
+    for r in range(n):
+        for c in range(n - win_length + 1):
+            first = board[r * n + c]
+            if not first:
+                continue
+            match = True
+            indices = [r * n + c]
+            for k in range(1, win_length):
+                idx = r * n + c + k
+                if board[idx] != first:
+                    match = False
+                    break
+                indices.append(idx)
+            if match:
+                return {'winner': first, 'winningIndices': indices}
+
+    # Cols
+    for c in range(n):
+        for r in range(n - win_length + 1):
+            first = board[r * n + c]
+            if not first:
+                continue
+            match = True
+            indices = [r * n + c]
+            for k in range(1, win_length):
+                idx = (r + k) * n + c
+                if board[idx] != first:
+                    match = False
+                    break
+                indices.append(idx)
+            if match:
+                return {'winner': first, 'winningIndices': indices}
+
+    # Diag
+    for r in range(n - win_length + 1):
+        for c in range(n - win_length + 1):
+            first = board[r * n + c]
+            if not first:
+                continue
+            match = True
+            indices = [r * n + c]
+            for k in range(1, win_length):
+                idx = (r + k) * n + (c + k)
+                if board[idx] != first:
+                    match = False
+                    break
+                indices.append(idx)
+            if match:
+                return {'winner': first, 'winningIndices': indices}
+
+    # Anti-diag
+    for r in range(n - win_length + 1):
+        for c in range(win_length - 1, n):
+            first = board[r * n + c]
+            if not first:
+                continue
+            match = True
+            indices = [r * n + c]
+            for k in range(1, win_length):
+                idx = (r + k) * n + (c - k)
+                if board[idx] != first:
+                    match = False
+                    break
+                indices.append(idx)
+            if match:
+                return {'winner': first, 'winningIndices': indices}
+
+    return None
+
+
+def check_new_sos(grid, size, placed_index, letter, existing_keys):
+    new_seqs = []
+    r = placed_index // size
+    c = placed_index % size
+
+    def valid(row, col):
+        return 0 <= row < size and 0 <= col < size
+
+    def get_idx(row, col):
+        return row * size + col
+
+    if letter == 'O':
+        dirs = [
+            (0, 1, 'H'),
+            (1, 0, 'V'),
+            (1, 1, 'D1'),
+            (1, -1, 'D2'),
+        ]
+        for dr, dc, seq_type in dirs:
+            r1, c1 = r - dr, c - dc
+            r2, c2 = r + dr, c + dc
+            if valid(r1, c1) and valid(r2, c2):
+                idx1 = get_idx(r1, c1)
+                idx2 = get_idx(r2, c2)
+                if grid[idx1] == 'S' and grid[idx2] == 'S':
+                    s_min = min(idx1, idx2)
+                    s_max = max(idx1, idx2)
+                    key = f"{s_min}-{placed_index}-{s_max}"
+                    if key not in existing_keys:
+                        new_seqs.append({
+                            'key': key,
+                            'indices': [s_min, placed_index, s_max],
+                            'direction': seq_type,
+                        })
+    elif letter == 'S':
+        all_dirs = [
+            (0, 1, 'H'),
+            (0, -1, 'H'),
+            (1, 0, 'V'),
+            (-1, 0, 'V'),
+            (1, 1, 'D1'),
+            (-1, -1, 'D1'),
+            (1, -1, 'D2'),
+            (-1, 1, 'D2'),
+        ]
+        seen_new_keys = set()
+        for dr, dc, seq_type in all_dirs:
+            ro, co = r + dr, c + dc
+            rs, cs = r + 2 * dr, c + 2 * dc
+            if valid(ro, co) and valid(rs, cs):
+                idx_o = get_idx(ro, co)
+                idx_s2 = get_idx(rs, cs)
+                if grid[idx_o] == 'O' and grid[idx_s2] == 'S':
+                    s_min = min(placed_index, idx_s2)
+                    s_max = max(placed_index, idx_s2)
+                    key = f"{s_min}-{idx_o}-{s_max}"
+                    if key not in existing_keys and key not in seen_new_keys:
+                        seen_new_keys.add(key)
+                        new_seqs.append({
+                            'key': key,
+                            'indices': [s_min, idx_o, s_max],
+                            'direction': seq_type,
+                        })
+
+    return new_seqs
+
+
+class TripleStrikeEngine:
+    def __init__(self):
+        self.app_stats = default_stats()
+        self.app_settings = default_settings()
+        self.current_players = [
+            {'name': 'Ronak', 'color': '#00f2fe', 'isAi': False, 'score': 0},
+            {'name': 'Rahul', 'color': '#a855f7', 'isAi': False, 'score': 0},
+        ]
+        self.active_player_index = 0
+        self.active_game_type = 'ttt'
+        self.active_grid_size = 3
+        self.active_ai_difficulty = 'medium'
+        self.is_game_active = False
+        self.is_paused = False
+        self.match_timer_seconds = 0
+        self.move_history = []
+
+        self.tournament_state = {
+            'active': False,
+            'gameType': 'ttt',
+            'bestOf': 5,
+            'targetWins': 3,
+            'currentRound': 1,
+            'players': [],
+            'roundHistory': [],
+        }
+
+        self.sos_active_letter = 'S'
+        self.sos_grid = []
+        self.sos_sequences = []
+        self.sos_sequence_keys = set()
+
+        self.ttt_board = []
+        self.ttt_win_line = None
+
+        self.dnb_state = None
+
+    def init_app(self, stats_data=None, settings_data=None):
+        base_stats = default_stats()
+        if isinstance(stats_data, dict):
+            base_stats.update(stats_data)
+            if not isinstance(base_stats.get('recentMatches'), list):
+                base_stats['recentMatches'] = []
+        self.app_stats = base_stats
+
+        base_settings = default_settings()
+        if isinstance(settings_data, dict):
+            base_settings.update(settings_data)
+        self.app_settings = base_settings
+        self.active_ai_difficulty = self.app_settings.get('defaultAiDiff', 'medium')
+        return self._snapshot()
+
+    def set_ai_difficulty(self, diff):
+        self.active_ai_difficulty = diff
+        return {'aiDifficulty': self.active_ai_difficulty}
+
+    def set_sos_letter(self, letter):
+        if letter in ('S', 'O'):
+            self.sos_active_letter = letter
+        return {'sosActiveLetter': self.sos_active_letter}
+
+    def get_setup_config(self, game_type):
+        cfg = GRID_SIZE_OPTIONS.get(game_type, GRID_SIZE_OPTIONS['ttt'])
+        return {
+            'gameType': game_type,
+            'title': f"{GAME_TITLES.get(game_type, 'GAME')} SETUP",
+            'defaultSize': cfg['default'],
+            'sizes': cfg['sizes'],
+        }
+
+    def start_new_game(self, game_type, grid_size, players, from_tournament=False):
+        self.active_game_type = game_type
+        self.active_grid_size = int(grid_size)
+        if not from_tournament:
+            self.tournament_state['active'] = False
+        self.current_players = [
+            {
+                'name': str(p['name']),
+                'color': str(p['color']),
+                'isAi': bool(p.get('isAi', False)),
+                'score': 0,
+            }
+            for p in players
+        ]
+        self.active_player_index = 0
+        self.is_game_active = True
+        self.is_paused = False
+        self.move_history = []
+        self.match_timer_seconds = 0
+
+        if game_type == 'ttt':
+            self.ttt_board = [None] * (self.active_grid_size * self.active_grid_size)
+            self.ttt_win_line = None
+        elif game_type == 'sos':
+            self.sos_grid = [None] * (self.active_grid_size * self.active_grid_size)
+            self.sos_sequences = []
+            self.sos_sequence_keys = set()
+        elif game_type == 'dnb':
+            n = self.active_grid_size
+            self.dnb_state = {
+                'gridSize': n,
+                'hEdges': [[False] * n for _ in range(n + 1)],
+                'vEdges': [[False] * (n + 1) for _ in range(n)],
+                'boxes': [[None] * n for _ in range(n)],
+            }
+
+        res = self._snapshot()
+        res['statusText'] = self._default_status_text()
+        res['timerText'] = '00:00'
+        res['view'] = 'arena'
+        return res
+
+    def restart_current_game(self):
+        return self.start_new_game(
+            self.active_game_type,
+            self.active_grid_size,
+            self.current_players,
+            from_tournament=self.tournament_state['active'],
+        )
+
+    def tick_timer(self):
+        if self.is_game_active and not self.is_paused:
+            self.match_timer_seconds += 1
+        mins = str(self.match_timer_seconds // 60).zfill(2)
+        secs = str(self.match_timer_seconds % 60).zfill(2)
+        return {
+            'matchTimerSeconds': self.match_timer_seconds,
+            'timerText': f"{mins}:{secs}",
+            'ticked': self.is_game_active and not self.is_paused,
+        }
+
+    def set_paused(self, paused):
+        if paused and not self.is_game_active:
+            return {'changed': False, 'isPaused': self.is_paused}
+        self.is_paused = bool(paused)
+        return {'changed': True, 'isPaused': self.is_paused}
+
+    def exit_game(self):
+        self.is_game_active = False
+        self.is_paused = False
+        return {'isGameActive': False, 'view': 'home'}
+
+    def _default_status_text(self):
+        cur = self.current_players[self.active_player_index] if self.current_players else None
+        if not cur:
+            return ''
+        upper_name = cur['name'].upper()
+        if cur['isAi']:
+            return f"{upper_name} IS THINKING..."
+        return f"{upper_name}'S TURN"
+
+    def _advance_turn(self):
+        self.active_player_index = (self.active_player_index + 1) % len(self.current_players)
+        cur = self.current_players[self.active_player_index]
+        return {
+            'statusText': self._default_status_text(),
+            'triggerAi': bool(cur['isAi'] and self.is_game_active),
+        }
+
+    def _grant_bonus_turn(self):
+        cur = self.current_players[self.active_player_index]
+        return {
+            'statusText': f"BONUS TURN! {cur['name'].upper()} PLAYS AGAIN",
+            'triggerAi': bool(cur['isAi'] and self.is_game_active),
+        }
+
+    def _record_game_over(self, winner, date_str):
+        self.app_stats['totalMatches'] += 1
+        if winner is not None:
+            self.app_stats['totalWins'] += 1
+            if self.active_game_type == 'ttt':
+                self.app_stats['tttMatches'] += 1
+                self.app_stats['tttWins'] += 1
+            elif self.active_game_type == 'sos':
+                if winner['score'] > self.app_stats['highestSosMatch']:
+                    self.app_stats['highestSosMatch'] = winner['score']
+            elif self.active_game_type == 'dnb':
+                if winner['score'] > self.app_stats['highestDnbMatch']:
+                    self.app_stats['highestDnbMatch'] = winner['score']
+        else:
+            self.app_stats['totalDraws'] += 1
+            if self.active_game_type == 'ttt':
+                self.app_stats['tttMatches'] += 1
+
+        match_entry = {
+            'game': GAME_DISPLAY_NAMES.get(self.active_game_type, self.active_game_type),
+            'winner': winner['name'] if winner is not None else 'Draw Game',
+            'scores': ' | '.join(f"{p['name']}: {p['score']}" for p in self.current_players),
+            'date': date_str,
+        }
+        self.app_stats['recentMatches'].insert(0, match_entry)
+        if len(self.app_stats['recentMatches']) > 10:
+            self.app_stats['recentMatches'] = self.app_stats['recentMatches'][:10]
+
+        if self.tournament_state['active']:
+            return self._handle_tournament_round_over(winner)
+
+        if winner is not None:
+            modal = {
+                'title': f"{winner['name'].upper()} WINS!",
+                'color': winner['color'],
+                'subtext': 'Spectacular tactical mastery of the arena!',
+                'rows': [
+                    {'name': p['name'], 'color': p['color'], 'text': f"{p['score']} pts"}
+                    for p in self.current_players
+                ],
+            }
+        else:
+            modal = {
+                'title': 'STALEMATE DRAW!',
+                'color': '#94a3b8',
+                'subtext': 'Equally matched strategists. No ground conceded!',
+                'rows': [
+                    {'name': p['name'], 'color': p['color'], 'text': f"{p['score']} pts"}
+                    for p in self.current_players
+                ],
+            }
+
+        return {
+            'mode': 'regular',
+            'modal': modal,
+        }
+
+    def _handle_tournament_round_over(self, winner):
+        if winner is not None:
+            for tp in self.tournament_state['players']:
+                if tp['name'] == winner['name']:
+                    tp['seriesWins'] += 1
+                    break
+
+        champ = None
+        for tp in self.tournament_state['players']:
+            if tp['seriesWins'] >= self.tournament_state['targetWins']:
+                champ = tp
+                break
+
+        if champ is not None:
+            modal = {
+                'title': f"{champ['name'].upper()} IS TOURNAMENT CHAMPION!",
+                'color': champ['color'],
+                'subtext': 'Claimed the championship series!',
+                'rows': [
+                    {'name': p['name'], 'color': p['color'], 'text': f"{p['seriesWins']} series wins"}
+                    for p in self.tournament_state['players']
+                ],
+            }
+            self.tournament_state['active'] = False
+            return {
+                'mode': 'tournament_champ',
+                'extraWinSound': True,
+                'modal': modal,
+            }
+
+        self.tournament_state['currentRound'] += 1
+        return {
+            'mode': 'tournament_next',
+            'view': 'tournament',
+        }
+
+    def handle_cell_click(self, index, date_str=''):
+        if not self.is_game_active or self.is_paused:
+            return {'accepted': False}
+        if self.current_players[self.active_player_index]['isAi']:
+            return {'accepted': False}
+
+        index = int(index)
+        if self.active_game_type == 'ttt':
+            if self.ttt_board[index] is not None:
+                return {'accepted': False}
+            return self._execute_ttt_move(index, date_str)
+        elif self.active_game_type == 'sos':
+            if self.sos_grid[index] is not None:
+                return {'accepted': False}
+            return self._execute_sos_move(index, self.sos_active_letter, date_str)
+
+        return {'accepted': False}
+
+    def handle_edge_click(self, edge_type, r, c, date_str=''):
+        if not self.is_game_active or self.is_paused or self.active_game_type != 'dnb':
+            return {'accepted': False}
+        if self.current_players[self.active_player_index]['isAi']:
+            return {'accepted': False}
+        return self._execute_dnb_move(edge_type, int(r), int(c), date_str)
+
+    def _execute_ttt_move(self, index, date_str=''):
+        cur = self.current_players[self.active_player_index]
+        symbol = DEFAULT_SYMBOLS_TTT[self.active_player_index % len(DEFAULT_SYMBOLS_TTT)]
+
+        self.move_history.append({
+            'board': [dict(cell) if cell is not None else None for cell in self.ttt_board],
+            'playerIdx': self.active_player_index,
+            'index': index,
+        })
+
+        self.ttt_board[index] = {
+            'symbol': symbol,
+            'color': cur['color'],
+            'playerIdx': self.active_player_index,
+        }
+        sounds = ['move']
+
+        win_length = 4 if self.active_grid_size == 4 else 3
+        board_symbols = [c['symbol'] if c is not None else None for c in self.ttt_board]
+        win = check_tic_tac_toe_win(board_symbols, self.active_grid_size, win_length)
+
+        if win is not None:
+            self.is_game_active = False
+            self.ttt_win_line = win['winningIndices']
+            cur['score'] = 1
+            sounds.append('win')
+            game_over = self._record_game_over(cur, date_str)
+            if game_over.get('extraWinSound'):
+                sounds.append('win')
+            res = self._snapshot()
+            res.update({
+                'accepted': True,
+                'sounds': sounds,
+                'saveStats': True,
+                'gameOver': game_over,
+                'triggerAi': False,
+            })
+            return res
+
+        if all(s is not None for s in board_symbols):
+            self.is_game_active = False
+            sounds.append('draw')
+            game_over = self._record_game_over(None, date_str)
+            if game_over.get('extraWinSound'):
+                sounds.append('win')
+            res = self._snapshot()
+            res.update({
+                'accepted': True,
+                'sounds': sounds,
+                'saveStats': True,
+                'gameOver': game_over,
+                'triggerAi': False,
+            })
+            return res
+
+        turn_info = self._advance_turn()
+        res = self._snapshot()
+        res.update({
+            'accepted': True,
+            'sounds': sounds,
+            'statusText': turn_info['statusText'],
+            'triggerAi': turn_info['triggerAi'],
+        })
+        return res
+
+    def _execute_sos_move(self, index, letter, date_str=''):
+        cur = self.current_players[self.active_player_index]
+
+        self.move_history.append({
+            'grid': [dict(cell) if cell is not None else None for cell in self.sos_grid],
+            'sequences': [dict(seq, indices=list(seq['indices'])) for seq in self.sos_sequences],
+            'sequenceKeys': set(self.sos_sequence_keys),
+            'playerIdx': self.active_player_index,
+            'scores': [p['score'] for p in self.current_players],
+        })
+
+        self.sos_grid[index] = {'letter': letter, 'color': cur['color']}
+        sounds = ['move']
+
+        grid_letters = [c['letter'] if c is not None else None for c in self.sos_grid]
+        new_seqs = check_new_sos(grid_letters, self.active_grid_size, index, letter, self.sos_sequence_keys)
+
+        if len(new_seqs) > 0:
+            sounds.append('sos')
+            cur['score'] += len(new_seqs)
+            self.app_stats['totalSosSequences'] += len(new_seqs)
+            for s in new_seqs:
+                self.sos_sequence_keys.add(s['key'])
+                self.sos_sequences.append({
+                    'key': s['key'],
+                    'indices': list(s['indices']),
+                    'direction': s['direction'],
+                    'color': cur['color'],
+                })
+
+        if all(c is not None for c in self.sos_grid):
+            self.is_game_active = False
+            highest = -1
+            winners = []
+            for p in self.current_players:
+                if p['score'] > highest:
+                    highest = p['score']
+                    winners = [p]
+                elif p['score'] == highest:
+                    winners.append(p)
+
+            if len(winners) == 1 and highest > 0:
+                sounds.append('win')
+                game_over = self._record_game_over(winners[0], date_str)
+            else:
+                sounds.append('draw')
+                game_over = self._record_game_over(None, date_str)
+
+            if game_over.get('extraWinSound'):
+                sounds.append('win')
+
+            res = self._snapshot()
+            res.update({
+                'accepted': True,
+                'sounds': sounds,
+                'saveStats': True,
+                'gameOver': game_over,
+                'triggerAi': False,
+            })
+            return res
+
+        if len(new_seqs) > 0:
+            sounds.append('win')
+            turn_info = self._grant_bonus_turn()
+        else:
+            turn_info = self._advance_turn()
+
+        res = self._snapshot()
+        res.update({
+            'accepted': True,
+            'sounds': sounds,
+            'statusText': turn_info['statusText'],
+            'triggerAi': turn_info['triggerAi'],
+        })
+        return res
+
+    def _execute_dnb_move(self, edge_type, r, c, date_str=''):
+        n = self.dnb_state['gridSize']
+        h_edges = self.dnb_state['hEdges']
+        v_edges = self.dnb_state['vEdges']
+        boxes = self.dnb_state['boxes']
+
+        if edge_type == 'H' and h_edges[r][c]:
+            return {'accepted': False}
+        if edge_type == 'V' and v_edges[r][c]:
+            return {'accepted': False}
+
+        self.move_history.append({
+            'hEdges': [list(row) for row in h_edges],
+            'vEdges': [list(row) for row in v_edges],
+            'boxes': [list(row) for row in boxes],
+            'scores': [p['score'] for p in self.current_players],
+            'playerIdx': self.active_player_index,
+        })
+
+        if edge_type == 'H':
+            h_edges[r][c] = True
+        elif edge_type == 'V':
+            v_edges[r][c] = True
+
+        sounds = ['line']
+
+        completed = []
+
+        def check_box(br, bc):
+            if br < 0 or br >= n or bc < 0 or bc >= n:
+                return
+            if boxes[br][bc] is not None:
+                return
+            if h_edges[br][bc] and h_edges[br + 1][bc] and v_edges[br][bc] and v_edges[br][bc + 1]:
+                boxes[br][bc] = self.active_player_index
+                completed.append({'r': br, 'c': bc})
+
+        if edge_type == 'H':
+            check_box(r - 1, c)
+            check_box(r, c)
+        else:
+            check_box(r, c - 1)
+            check_box(r, c)
+
+        if len(completed) > 0:
+            sounds.append('box')
+            cur = self.current_players[self.active_player_index]
+            cur['score'] += len(completed)
+            self.app_stats['totalDnbBoxes'] += len(completed)
+
+        total_boxes = n * n
+        captured = sum(1 for row in range(n) for col in range(n) if boxes[row][col] is not None)
+
+        if captured == total_boxes:
+            self.is_game_active = False
+            highest = -1
+            winners = []
+            for p in self.current_players:
+                if p['score'] > highest:
+                    highest = p['score']
+                    winners = [p]
+                elif p['score'] == highest:
+                    winners.append(p)
+
+            if len(winners) == 1 and highest > 0:
+                sounds.append('win')
+                game_over = self._record_game_over(winners[0], date_str)
+            else:
+                sounds.append('draw')
+                game_over = self._record_game_over(None, date_str)
+
+            if game_over.get('extraWinSound'):
+                sounds.append('win')
+
+            res = self._snapshot()
+            res.update({
+                'accepted': True,
+                'sounds': sounds,
+                'saveStats': True,
+                'gameOver': game_over,
+                'triggerAi': False,
+            })
+            return res
+
+        if len(completed) > 0:
+            sounds.append('win')
+            turn_info = self._grant_bonus_turn()
+        else:
+            turn_info = self._advance_turn()
+
+        res = self._snapshot()
+        res.update({
+            'accepted': True,
+            'sounds': sounds,
+            'statusText': turn_info['statusText'],
+            'triggerAi': turn_info['triggerAi'],
+        })
+        return res
+
+    def make_ai_move(self, date_str=''):
+        if not self.is_game_active or self.is_paused:
+            return {'accepted': False}
+        if not self.current_players[self.active_player_index]['isAi']:
+            return {'accepted': False}
+
+        if self.active_game_type == 'ttt':
+            return self._make_ai_move_ttt(date_str)
+        elif self.active_game_type == 'sos':
+            return self._make_ai_move_sos(date_str)
+        elif self.active_game_type == 'dnb':
+            return self._make_ai_move_dnb(date_str)
+
+        return {'accepted': False}
+
+    def _make_ai_move_ttt(self, date_str=''):
+        available = [i for i, v in enumerate(self.ttt_board) if v is None]
+        if not available:
+            return {'accepted': False}
+
+        ai_symbol = DEFAULT_SYMBOLS_TTT[self.active_player_index % len(DEFAULT_SYMBOLS_TTT)]
+        opponent_symbols = [
+            DEFAULT_SYMBOLS_TTT[i % len(DEFAULT_SYMBOLS_TTT)]
+            for i in range(len(self.current_players))
+            if i != self.active_player_index
+        ]
+        win_length = 4 if self.active_grid_size == 4 else 3
+        board_symbols = [c['symbol'] if c is not None else None for c in self.ttt_board]
+        chosen_move = available[0]
+
+        if self.active_ai_difficulty == 'easy':
+            chosen_move = random.choice(available)
+        else:
+            found = False
+            for m in available:
+                board_symbols[m] = ai_symbol
+                if check_tic_tac_toe_win(board_symbols, self.active_grid_size, win_length):
+                    chosen_move = m
+                    found = True
+                board_symbols[m] = None
+                if found:
+                    break
+
+            if not found:
+                for opp in opponent_symbols:
+                    for m in available:
+                        board_symbols[m] = opp
+                        if check_tic_tac_toe_win(board_symbols, self.active_grid_size, win_length):
+                            chosen_move = m
+                            found = True
+                        board_symbols[m] = None
+                        if found:
+                            break
+                    if found:
+                        break
+
+            if not found:
+                center = (self.active_grid_size * self.active_grid_size) // 2
+                if center in available:
+                    chosen_move = center
+                else:
+                    chosen_move = random.choice(available)
+
+        return self._execute_ttt_move(chosen_move, date_str)
+
+    def _make_ai_move_sos(self, date_str=''):
+        available = [i for i, v in enumerate(self.sos_grid) if v is None]
+        if not available:
+            return {'accepted': False}
+
+        grid_letters = [c['letter'] if c is not None else None for c in self.sos_grid]
+
+        if self.active_ai_difficulty == 'easy':
+            idx = random.choice(available)
+            letter = 'S' if random.random() < 0.5 else 'O'
+            return self._execute_sos_move(idx, letter, date_str)
+
+        scoring_moves = []
+        for idx in available:
+            for l in ('S', 'O'):
+                grid_letters[idx] = l
+                seqs = check_new_sos(grid_letters, self.active_grid_size, idx, l, self.sos_sequence_keys)
+                grid_letters[idx] = None
+                if len(seqs) > 0:
+                    scoring_moves.append({'idx': idx, 'letter': l, 'count': len(seqs)})
+
+        if len(scoring_moves) > 0:
+            scoring_moves.sort(key=lambda item: item['count'], reverse=True)
+            best = scoring_moves[0]
+            return self._execute_sos_move(best['idx'], best['letter'], date_str)
+
+        idx = random.choice(available)
+        letter = 'S' if random.random() < 0.5 else 'O'
+        return self._execute_sos_move(idx, letter, date_str)
+
+    def _make_ai_move_dnb(self, date_str=''):
+        n = self.dnb_state['gridSize']
+        h_edges = self.dnb_state['hEdges']
+        v_edges = self.dnb_state['vEdges']
+        available = []
+
+        for r in range(n + 1):
+            for c in range(n):
+                if not h_edges[r][c]:
+                    available.append({'type': 'H', 'r': r, 'c': c})
+        for r in range(n):
+            for c in range(n + 1):
+                if not v_edges[r][c]:
+                    available.append({'type': 'V', 'r': r, 'c': c})
+
+        if not available:
+            return {'accepted': False}
+
+        if self.active_ai_difficulty == 'easy':
+            move = random.choice(available)
+            return self._execute_dnb_move(move['type'], move['r'], move['c'], date_str)
+
+        for edge in available:
+            completes = False
+            r = edge['r']
+            c = edge['c']
+            if edge['type'] == 'H':
+                if r - 1 >= 0 and h_edges[r - 1][c] and v_edges[r - 1][c] and v_edges[r - 1][c + 1]:
+                    completes = True
+                if r < n and h_edges[r + 1][c] and v_edges[r][c] and v_edges[r][c + 1]:
+                    completes = True
+            else:
+                if c - 1 >= 0 and v_edges[r][c - 1] and h_edges[r][c - 1] and h_edges[r + 1][c - 1]:
+                    completes = True
+                if c < n and v_edges[r][c + 1] and h_edges[r][c] and h_edges[r + 1][c]:
+                    completes = True
+            if completes:
+                return self._execute_dnb_move(edge['type'], r, c, date_str)
+
+        safe_moves = []
+        for edge in available:
+            creates_third = False
+            r = edge['r']
+            c = edge['c']
+            if edge['type'] == 'H':
+                if r - 1 >= 0:
+                    count = (1 if h_edges[r - 1][c] else 0) + (1 if v_edges[r - 1][c] else 0) + (1 if v_edges[r - 1][c + 1] else 0)
+                    if count == 2:
+                        creates_third = True
+                if r < n:
+                    count = (1 if h_edges[r + 1][c] else 0) + (1 if v_edges[r][c] else 0) + (1 if v_edges[r][c + 1] else 0)
+                    if count == 2:
+                        creates_third = True
+            else:
+                if c - 1 >= 0:
+                    count = (1 if v_edges[r][c - 1] else 0) + (1 if h_edges[r][c - 1] else 0) + (1 if h_edges[r + 1][c - 1] else 0)
+                    if count == 2:
+                        creates_third = True
+                if c < n:
+                    count = (1 if v_edges[r][c + 1] else 0) + (1 if h_edges[r][c] else 0) + (1 if h_edges[r + 1][c] else 0)
+                    if count == 2:
+                        creates_third = True
+            if not creates_third:
+                safe_moves.append(edge)
+
+        chosen = random.choice(safe_moves) if safe_moves else random.choice(available)
+        return self._execute_dnb_move(chosen['type'], chosen['r'], chosen['c'], date_str)
+
+    def _apply_undo_entry(self, entry):
+        if self.active_game_type == 'ttt':
+            self.ttt_board = entry['board']
+            self.active_player_index = entry['playerIdx']
+            self.ttt_win_line = None
+        elif self.active_game_type == 'sos':
+            self.sos_grid = entry['grid']
+            self.sos_sequences = entry['sequences']
+            self.sos_sequence_keys = set(entry['sequenceKeys'])
+            for idx, s in enumerate(entry['scores']):
+                self.current_players[idx]['score'] = s
+            self.active_player_index = entry['playerIdx']
+        elif self.active_game_type == 'dnb':
+            self.dnb_state['hEdges'] = entry['hEdges']
+            self.dnb_state['vEdges'] = entry['vEdges']
+            self.dnb_state['boxes'] = entry['boxes']
+            for idx, s in enumerate(entry['scores']):
+                self.current_players[idx]['score'] = s
+            self.active_player_index = entry['playerIdx']
+
+    def undo_move(self):
+        if not self.is_game_active or self.is_paused or len(self.move_history) == 0:
+            return {'undone': False}
+
+        has_ai = any(p['isAi'] for p in self.current_players)
+        last_move = self.move_history.pop()
+        self._apply_undo_entry(last_move)
+
+        if has_ai and self.current_players[self.active_player_index]['isAi'] and len(self.move_history) > 0:
+            prev = self.move_history.pop()
+            self._apply_undo_entry(prev)
+
+        res = self._snapshot()
+        res.update({
+            'undone': True,
+            'statusText': 'MOVE UNDONE',
+        })
+        return res
+
+    def start_tournament(self, game_type, best_of, players):
+        best_of = int(best_of)
+        target_wins = int(math.ceil(best_of / 2.0))
+        self.tournament_state = {
+            'active': True,
+            'gameType': game_type,
+            'bestOf': best_of,
+            'targetWins': target_wins,
+            'currentRound': 1,
+            'players': [
+                {
+                    'name': str(p['name']),
+                    'color': str(p['color']),
+                    'isAi': bool(p.get('isAi', False)),
+                    'seriesWins': 0,
+                    'score': 0,
+                }
+                for p in players
+            ],
+            'roundHistory': [],
+        }
+        return self.get_tournament_view_data()
+
+    def get_tournament_view_data(self):
+        ts = self.tournament_state
+        return {
+            'active': ts['active'],
+            'gameType': ts['gameType'],
+            'gameTypeLabel': TOURNAMENT_GAME_NAMES.get(ts['gameType'], ts['gameType']),
+            'seriesBadge': f"BEST OF {ts['bestOf']} SERIES (TARGET: {ts['targetWins']} WINS)",
+            'bestOf': ts['bestOf'],
+            'targetWins': ts['targetWins'],
+            'currentRound': ts['currentRound'],
+            'players': [dict(p) for p in ts['players']],
+        }
+
+    def start_next_tournament_round(self):
+        round_game = self.tournament_state['gameType']
+        if round_game == 'triathlon':
+            games = ['ttt', 'sos', 'dnb']
+            round_game = games[(self.tournament_state['currentRound'] - 1) % len(games)]
+        return self.start_new_game(round_game, 3, self.tournament_state['players'], from_tournament=True)
+
+    def get_stats_summary(self):
+        ttt_matches = self.app_stats.get('tttMatches', 0)
+        ttt_wins = self.app_stats.get('tttWins', 0)
+        ttt_rate = js_round((ttt_wins / ttt_matches) * 100) if ttt_matches > 0 else 0
+        return {
+            'stats': dict(self.app_stats, recentMatches=list(self.app_stats.get('recentMatches', []))),
+            'tttRate': ttt_rate,
+        }
+
+    def reset_stats(self):
+        self.app_stats = default_stats()
+        return self.get_stats_summary()
+
+    def update_settings(self, patch):
+        if isinstance(patch, dict):
+            self.app_settings.update(patch)
+            if 'defaultAiDiff' in patch:
+                self.active_ai_difficulty = patch['defaultAiDiff']
+        return {'settings': dict(self.app_settings)}
+
+    def reset_all_data(self):
+        self.app_stats = default_stats()
+        self.app_settings = default_settings()
+        self.active_ai_difficulty = self.app_settings['defaultAiDiff']
+        return {'stats': dict(self.app_stats), 'settings': dict(self.app_settings)}
+
+    def _snapshot(self):
+        return {
+            'activeGameType': self.active_game_type,
+            'activeGridSize': self.active_grid_size,
+            'activePlayerIndex': self.active_player_index,
+            'activeAiDifficulty': self.active_ai_difficulty,
+            'isGameActive': self.is_game_active,
+            'isPaused': self.is_paused,
+            'matchTimerSeconds': self.match_timer_seconds,
+            'gameTitle': GAME_TITLES.get(self.active_game_type, 'TIC TAC TOE'),
+            'players': [dict(p) for p in self.current_players],
+            'tttBoard': list(self.ttt_board) if self.active_game_type == 'ttt' else None,
+            'tttWinLine': list(self.ttt_win_line) if self.ttt_win_line is not None else None,
+            'sosActiveLetter': self.sos_active_letter,
+            'sosGrid': list(self.sos_grid) if self.active_game_type == 'sos' else None,
+            'sosSequences': list(self.sos_sequences) if self.active_game_type == 'sos' else None,
+            'dnbState': {
+                'gridSize': self.dnb_state['gridSize'],
+                'hEdges': [list(r) for r in self.dnb_state['hEdges']],
+                'vEdges': [list(r) for r in self.dnb_state['vEdges']],
+                'boxes': [list(r) for r in self.dnb_state['boxes']],
+            } if self.active_game_type == 'dnb' and self.dnb_state is not None else None,
+            'stats': dict(self.app_stats, recentMatches=list(self.app_stats.get('recentMatches', []))),
+            'settings': dict(self.app_settings),
+            'tournament': self.get_tournament_view_data(),
+        }
+
+
+engine = TripleStrikeEngine()
+
+
+def py_init_app(stats_json, settings_json):
+    stats = json.loads(stats_json) if stats_json else None
+    settings = json.loads(settings_json) if settings_json else None
+    return json.dumps(engine.init_app(stats, settings))
+
+
+def py_get_setup_config(game_type):
+    return json.dumps(engine.get_setup_config(game_type))
+
+
+def py_set_ai_difficulty(diff):
+    return json.dumps(engine.set_ai_difficulty(diff))
+
+
+def py_set_sos_letter(letter):
+    return json.dumps(engine.set_sos_letter(letter))
+
+
+def py_start_new_game(game_type, grid_size, players_json):
+    players = json.loads(players_json)
+    return json.dumps(engine.start_new_game(game_type, grid_size, players))
+
+
+def py_restart_current_game():
+    return json.dumps(engine.restart_current_game())
+
+
+def py_tick_timer():
+    return json.dumps(engine.tick_timer())
+
+
+def py_set_paused(paused):
+    return json.dumps(engine.set_paused(paused))
+
+
+def py_exit_game():
+    return json.dumps(engine.exit_game())
+
+
+def py_handle_cell_click(index, date_str):
+    return json.dumps(engine.handle_cell_click(index, date_str))
+
+
+def py_handle_edge_click(edge_type, r, c, date_str):
+    return json.dumps(engine.handle_edge_click(edge_type, r, c, date_str))
+
+
+def py_make_ai_move(date_str):
+    return json.dumps(engine.make_ai_move(date_str))
+
+
+def py_undo_move():
+    return json.dumps(engine.undo_move())
+
+
+def py_start_tournament(game_type, best_of, players_json):
+    players = json.loads(players_json)
+    return json.dumps(engine.start_tournament(game_type, best_of, players))
+
+
+def py_get_tournament_view():
+    return json.dumps(engine.get_tournament_view_data())
+
+
+def py_start_next_tournament_round():
+    return json.dumps(engine.start_next_tournament_round())
+
+
+def py_get_stats_summary():
+    return json.dumps(engine.get_stats_summary())
+
+
+def py_reset_stats():
+    return json.dumps(engine.reset_stats())
+
+
+def py_update_settings(patch_json):
+    patch = json.loads(patch_json)
+    return json.dumps(engine.update_settings(patch))
+
+
+def py_reset_all_data():
+    return json.dumps(engine.reset_all_data())
+
+
+def py_get_snapshot():
+    return json.dumps(engine._snapshot())
+  </script>
+
+  <!-- ========================================= -->
+  <!-- JAVASCRIPT FRONTEND & PYODIDE BRIDGE      -->
+  <!-- ========================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------- */
+      /* 1. AUDIO SYNTHESIZER (Pure Web Audio API)            */
+      /* ---------------------------------------------------- */
+      let audioCtx = null;
+      let sfxEnabled = true;
+      let bgmEnabled = false;
+      let bgmInterval = null;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, type, duration, gainStart = 0.15, gainEnd = 0.001) {
+        if (!sfxEnabled) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          gain.gain.setValueAtTime(gainStart, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(gainEnd, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch (e) {
+          // Ignore audio errors
+        }
+      }
+
+      const Sounds = {
+        click: () => playTone(600, 'sine', 0.08, 0.08),
+        move: () => playTone(440, 'triangle', 0.1, 0.12),
+        line: () => playTone(520, 'sine', 0.12, 0.15),
+        sos: () => {
+          if (!sfxEnabled) return;
+          playTone(587.33, 'triangle', 0.12, 0.15); // D5
+          setTimeout(() => playTone(880, 'sine', 0.2, 0.2), 90); // A5
+        },
+        box: () => {
+          if (!sfxEnabled) return;
+          playTone(523.25, 'triangle', 0.1, 0.15); // C5
+          setTimeout(() => playTone(659.25, 'triangle', 0.1, 0.15), 60); // E5
+          setTimeout(() => playTone(783.99, 'sine', 0.22, 0.2), 120); // G5
+        },
+        win: () => {
+          if (!sfxEnabled) return;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((f, i) => {
+            setTimeout(() => playTone(f, 'sine', 0.25, 0.2), i * 110);
+          });
+        },
+        draw: () => {
+          if (!sfxEnabled) return;
+          playTone(330, 'sawtooth', 0.2, 0.08);
+          setTimeout(() => playTone(293.66, 'sawtooth', 0.3, 0.08), 120);
+        }
+      };
+
+      // Optional chiptune background arpeggio
+      function toggleBgm(enabled) {
+        bgmEnabled = enabled;
+        if (bgmInterval) {
+          clearInterval(bgmInterval);
+          bgmInterval = null;
+        }
+        if (bgmEnabled) {
+          const arpeggio = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63];
+          let step = 0;
+          bgmInterval = setInterval(() => {
+            if (!bgmEnabled) return;
+            const ctx = getAudioContext();
+            if (ctx && ctx.state === 'running') {
+              playTone(arpeggio[step % arpeggio.length], 'sine', 0.18, 0.02, 0.0001);
+              step++;
+            }
+          }, 320);
+        }
+      }
+
+      /* ---------------------------------------------------- */
+      /* 2. LOCAL STORAGE HELPERS                             */
+      /* ---------------------------------------------------- */
+      const STORAGE_KEY_STATS = 'triple_strike_stats_v1';
+      const STORAGE_KEY_SETTINGS = 'triple_strike_settings_v1';
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_STATS);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return null;
+      }
+
+      function saveStats(stats) {
+        try {
+          localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(stats));
+        } catch (e) {}
+      }
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return null;
+      }
+
+      function saveSettings(settings) {
+        try {
+          localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+        } catch (e) {}
+      }
+
+      /* ---------------------------------------------------- */
+      /* 3. PYODIDE RUNTIME BRIDGE                            */
+      /* ---------------------------------------------------- */
+      let pyodide = null;
+      let pyFns = null;
+      let timerInterval = null;
+      let cachedIsGameActive = false;
+      let cachedConfirmRestart = true;
+      let cachedSettings = {
+        sfx: true,
+        bgm: false,
+        animations: true,
+        confirmRestart: true,
+        defaultAiDiff: 'medium'
+      };
+      const DEFAULT_COLORS = ['#00f2fe', '#a855f7', '#10b981', '#f97316'];
+
+      async function initPyodideRuntime() {
+        if (typeof window.loadPyodide !== 'function') {
+          throw new Error('Pyodide script failed to load.');
+        }
+        pyodide = await window.loadPyodide();
+        const pyCode = document.getElementById('python-game-engine').textContent;
+        await pyodide.runPythonAsync(pyCode);
+
+        pyFns = {
+          initApp: pyodide.globals.get('py_init_app'),
+          getSetupConfig: pyodide.globals.get('py_get_setup_config'),
+          setAiDifficulty: pyodide.globals.get('py_set_ai_difficulty'),
+          setSosLetter: pyodide.globals.get('py_set_sos_letter'),
+          startNewGame: pyodide.globals.get('py_start_new_game'),
+          restartCurrentGame: pyodide.globals.get('py_restart_current_game'),
+          tickTimer: pyodide.globals.get('py_tick_timer'),
+          setPaused: pyodide.globals.get('py_set_paused'),
+          exitGame: pyodide.globals.get('py_exit_game'),
+          handleCellClick: pyodide.globals.get('py_handle_cell_click'),
+          handleEdgeClick: pyodide.globals.get('py_handle_edge_click'),
+          makeAiMove: pyodide.globals.get('py_make_ai_move'),
+          undoMove: pyodide.globals.get('py_undo_move'),
+          startTournament: pyodide.globals.get('py_start_tournament'),
+          getTournamentView: pyodide.globals.get('py_get_tournament_view'),
+          startNextTournamentRound: pyodide.globals.get('py_start_next_tournament_round'),
+          getStatsSummary: pyodide.globals.get('py_get_stats_summary'),
+          resetStats: pyodide.globals.get('py_reset_stats'),
+          updateSettings: pyodide.globals.get('py_update_settings'),
+          resetAllData: pyodide.globals.get('py_reset_all_data'),
+          getSnapshot: pyodide.globals.get('py_get_snapshot')
+        };
+
+        const initialStats = loadStats();
+        const initialSettings = loadSettings();
+        const initState = JSON.parse(
+          pyFns.initApp(
+            initialStats ? JSON.stringify(initialStats) : '',
+            initialSettings ? JSON.stringify(initialSettings) : ''
+          )
+        );
+        cachedSettings = initState.settings;
+        sfxEnabled = Boolean(cachedSettings.sfx);
+        cachedConfirmRestart = Boolean(cachedSettings.confirmRestart);
+        if (cachedSettings.bgm) {
+          toggleBgm(true);
+        }
+        window.__pyReady = true;
+        document.body.dataset.pyReady = 'true';
+        return initState;
+      }
+
+      const pyReadyPromise = initPyodideRuntime().catch((err) => {
+        console.error('Pyodide initialization error:', err);
+        return null;
+      });
+
+      function callPy(fnName, ...args) {
+        if (!pyFns || !pyFns[fnName]) {
+          throw new Error('Python backend is not ready yet.');
+        }
+        return JSON.parse(pyFns[fnName](...args));
+      }
+
+      async function callPyAsync(fnName, ...args) {
+        await pyReadyPromise;
+        return callPy(fnName, ...args);
+      }
+
+      /* ---------------------------------------------------- */
+      /* 4. DOM ELEMENTS                                      */
+      /* ---------------------------------------------------- */
+      const brandBtn = document.getElementById('brandBtn');
+      const btnAudioToggle = document.getElementById('btnAudioToggle');
+      const btnTournamentMenu = document.getElementById('btnTournamentMenu');
+      const btnStatsMenu = document.getElementById('btnStatsMenu');
+      const btnHowToPlayMenu = document.getElementById('btnHowToPlayMenu');
+      const btnSettingsMenu = document.getElementById('btnSettingsMenu');
+
+      const viewHome = document.getElementById('viewHome');
+      const viewArena = document.getElementById('viewArena');
+      const viewTournament = document.getElementById('viewTournament');
+
+      const btnQuickPlay = document.getElementById('btnQuickPlay');
+      const btnHomeTournament = document.getElementById('btnHomeTournament');
+      const btnHomeStats = document.getElementById('btnHomeStats');
+
+      // Modals
+      const modalSetup = document.getElementById('modalSetup');
+      const modalSetupTitle = document.getElementById('modalSetupTitle');
+      const setupPlayerModePills = document.getElementById('setupPlayerModePills');
+      const setupAiDiffGroup = document.getElementById('setupAiDiffGroup');
+      const setupAiDiffPills = document.getElementById('setupAiDiffPills');
+      const setupGridPills = document.getElementById('setupGridPills');
+      const setupPlayerInputsList = document.getElementById('setupPlayerInputsList');
+      const btnStartGameConfirmed = document.getElementById('btnStartGameConfirmed');
+
+      const modalTournSetup = document.getElementById('modalTournSetup');
+      const tournGameSelectPills = document.getElementById('tournGameSelectPills');
+      const tournLengthPills = document.getElementById('tournLengthPills');
+      const tournPlayerCountPills = document.getElementById('tournPlayerCountPills');
+      const tournPlayerInputsList = document.getElementById('tournPlayerInputsList');
+      const btnStartTournConfirmed = document.getElementById('btnStartTournConfirmed');
+
+      const modalStats = document.getElementById('modalStats');
+      const modalSettings = document.getElementById('modalSettings');
+      const modalHowToPlay = document.getElementById('modalHowToPlay');
+      const modalPause = document.getElementById('modalPause');
+      const modalGameOver = document.getElementById('modalGameOver');
+      const modalConfirm = document.getElementById('modalConfirm');
+
+      // Arena HUD
+      const arenaGameTitle = document.getElementById('arenaGameTitle');
+      const arenaGridBadge = document.getElementById('arenaGridBadge');
+      const arenaTimer = document.getElementById('arenaTimer');
+      const arenaScoreboard = document.getElementById('arenaScoreboard');
+      const arenaStatusBanner = document.getElementById('arenaStatusBanner');
+      const arenaStatusText = document.getElementById('arenaStatusText');
+      const sosControlsBar = document.getElementById('sosControlsBar');
+      const btnLetterS = document.getElementById('btnLetterS');
+      const btnLetterO = document.getElementById('btnLetterO');
+      const boardStage = document.getElementById('boardStage');
+
+      const btnArenaBack = document.getElementById('btnArenaBack');
+      const btnArenaUndo = document.getElementById('btnArenaUndo');
+      const btnArenaRestart = document.getElementById('btnArenaRestart');
+      const btnArenaPause = document.getElementById('btnArenaPause');
+      const btnArenaHelp = document.getElementById('btnArenaHelp');
+
+      // Pause Modal Buttons
+      const btnPauseResume = document.getElementById('btnPauseResume');
+      const btnPauseRestart = document.getElementById('btnPauseRestart');
+      const btnPauseSettings = document.getElementById('btnPauseSettings');
+      const btnPauseExit = document.getElementById('btnPauseExit');
+
+      // Game Over Buttons
+      const gameOverTitle = document.getElementById('gameOverTitle');
+      const gameOverSubtext = document.getElementById('gameOverSubtext');
+      const gameOverScoreSummary = document.getElementById('gameOverScoreSummary');
+      const btnGameOverRematch = document.getElementById('btnGameOverRematch');
+      const btnGameOverMenu = document.getElementById('btnGameOverMenu');
+
+      // Confirm Buttons
+      let pendingConfirmCallback = null;
+      const confirmTitle = document.getElementById('confirmTitle');
+      const confirmDesc = document.getElementById('confirmDesc');
+      const btnConfirmYes = document.getElementById('btnConfirmYes');
+      const btnConfirmNo = document.getElementById('btnConfirmNo');
+
+      /* ---------------------------------------------------- */
+      /* 5. NAVIGATION & VIEW SWITCHING                       */
+      /* ---------------------------------------------------- */
+      function showView(view) {
+        Sounds.click();
+        viewHome.classList.remove('active');
+        viewArena.classList.remove('active');
+        viewTournament.classList.remove('active');
+
+        if (view === 'home') viewHome.classList.add('active');
+        if (view === 'arena') viewArena.classList.add('active');
+        if (view === 'tournament') {
+          renderTournamentView();
+          viewTournament.classList.add('active');
+        }
+      }
+
+      function openModal(modal) {
+        Sounds.click();
+        modal.classList.add('active');
+      }
+
+      function closeModal(modal) {
+        Sounds.click();
+        modal.classList.remove('active');
+      }
+
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-close-modal');
+          const target = document.getElementById(targetId);
+          if (target) closeModal(target);
+        });
+      });
+
+      function requestConfirm(title, desc, onYes) {
+        confirmTitle.textContent = title;
+        confirmDesc.textContent = desc;
+        pendingConfirmCallback = onYes;
+        openModal(modalConfirm);
+      }
+
+      btnConfirmYes.addEventListener('click', () => {
+        closeModal(modalConfirm);
+        if (pendingConfirmCallback) {
+          pendingConfirmCallback();
+          pendingConfirmCallback = null;
+        }
+      });
+
+      btnConfirmNo.addEventListener('click', () => {
+        closeModal(modalConfirm);
+        pendingConfirmCallback = null;
+      });
+
+      /* ---------------------------------------------------- */
+      /* 6. GAME SETUP SYSTEM                                 */
+      /* ---------------------------------------------------- */
+      let pendingLaunchGame = 'ttt';
+
+      async function openGameSetup(gameType) {
+        pendingLaunchGame = gameType;
+        const cfg = await callPyAsync('getSetupConfig', gameType);
+        modalSetupTitle.textContent = cfg.title;
+
+        setupGridPills.innerHTML = '';
+        cfg.sizes.forEach(({ label, size }) => {
+          const btn = document.createElement('button');
+          btn.className = `pill-btn ${size === cfg.defaultSize ? 'active' : ''}`;
+          btn.dataset.size = size;
+          btn.textContent = label;
+          btn.addEventListener('click', () => {
+            setupGridPills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+          });
+          setupGridPills.appendChild(btn);
+        });
+
+        renderPlayerInputRows();
+        openModal(modalSetup);
+      }
+
+      function renderPlayerInputRows() {
+        const activePill = setupPlayerModePills.querySelector('.pill-btn.active');
+        const mode = activePill ? activePill.dataset.mode : '2';
+        const isAi = mode === 'ai';
+        const count = isAi ? 2 : parseInt(mode, 10);
+
+        setupAiDiffGroup.style.display = isAi ? 'block' : 'none';
+        setupPlayerInputsList.innerHTML = '';
+
+        const defaultNames = ['Ronak', 'Rahul', 'Aman', 'Aryan'];
+
+        for (let i = 0; i < count; i++) {
+          const row = document.createElement('div');
+          row.className = 'player-row';
+
+          const color = DEFAULT_COLORS[i % DEFAULT_COLORS.length];
+          const isBot = isAi && i === 1;
+          const defaultName = isBot ? 'Computer (AI)' : (defaultNames[i] || `Player ${i + 1}`);
+
+          row.innerHTML = `
+            <div class="color-picker-dot" style="background-color: ${color}; color: ${color};" title="Player Color"></div>
+            <input type="text" class="text-input player-name-input" value="${defaultName}" ${isBot ? 'readonly' : ''} placeholder="Player ${i + 1} Name" maxlength="14" aria-label="Player ${i + 1} Name">
+            <span style="font-size: 0.75rem; font-weight: 800; color: ${color};">${isBot ? 'BOT' : `P${i + 1}`}</span>
+          `;
+          setupPlayerInputsList.appendChild(row);
+        }
+      }
+
+      setupPlayerModePills.querySelectorAll('.pill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setupPlayerModePills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderPlayerInputRows();
+        });
+      });
+
+      setupAiDiffPills.querySelectorAll('.pill-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          setupAiDiffPills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          await callPyAsync('setAiDifficulty', btn.dataset.diff);
+        });
+      });
+
+      btnStartGameConfirmed.addEventListener('click', async () => {
+        const activeModePill = setupPlayerModePills.querySelector('.pill-btn.active');
+        const mode = activeModePill ? activeModePill.dataset.mode : '2';
+        const isAi = mode === 'ai';
+        const count = isAi ? 2 : parseInt(mode, 10);
+
+        const activeSizePill = setupGridPills.querySelector('.pill-btn.active');
+        const chosenGridSize = activeSizePill ? parseInt(activeSizePill.dataset.size, 10) : 3;
+
+        const nameInputs = setupPlayerInputsList.querySelectorAll('.player-name-input');
+        const players = [];
+
+        for (let i = 0; i < count; i++) {
+          const isBot = isAi && i === 1;
+          const name = nameInputs[i] && nameInputs[i].value.trim() ? nameInputs[i].value.trim() : (isBot ? 'Computer' : `Player ${i + 1}`);
+          players.push({
+            name,
+            color: DEFAULT_COLORS[i % DEFAULT_COLORS.length],
+            isAi: isBot,
+            score: 0
+          });
+        }
+
+        closeModal(modalSetup);
+        const activeDiffPill = setupAiDiffPills.querySelector('.pill-btn.active');
+        if (isAi && activeDiffPill) {
+          await callPyAsync('setAiDifficulty', activeDiffPill.dataset.diff);
+        }
+        await startNewGame(pendingLaunchGame, chosenGridSize, players);
+      });
+
+      document.querySelectorAll('[data-launch-game]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openGameSetup(btn.dataset.launchGame);
+        });
+      });
+
+      btnQuickPlay.addEventListener('click', () => {
+        openGameSetup('ttt');
+      });
+
+      /* ---------------------------------------------------- */
+      /* 7. UNIVERSAL MATCH ENGINE FRONTEND RENDERING         */
+      /* ---------------------------------------------------- */
+      function startTimerLoop() {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          if (!pyFns) return;
+          const tick = callPy('tickTimer');
+          if (tick.ticked) {
+            arenaTimer.textContent = tick.timerText;
+          }
+        }, 1000);
+      }
+
+      async function startNewGame(gameType, gridSize, players) {
+        const state = await callPyAsync('startNewGame', gameType, gridSize, JSON.stringify(players));
+        applyStartedGameState(state);
+      }
+
+      function applyStartedGameState(state) {
+        cachedIsGameActive = state.isGameActive;
+        arenaTimer.textContent = state.timerText || '00:00';
+        startTimerLoop();
+
+        arenaGameTitle.textContent = state.gameTitle;
+        arenaGridBadge.textContent = `${state.activeGridSize}×${state.activeGridSize} GRID`;
+        sosControlsBar.style.display = state.activeGameType === 'sos' ? 'flex' : 'none';
+
+        renderScoreboard(state);
+        updateStatusBanner(state);
+        renderActiveBoard(state);
+        showView('arena');
+      }
+
+      function renderScoreboard(state) {
+        arenaScoreboard.innerHTML = '';
+        state.players.forEach((p, idx) => {
+          const card = document.createElement('div');
+          card.className = `player-card ${idx === state.activePlayerIndex ? 'active-turn' : ''}`;
+          card.style.setProperty('--player-color', p.color);
+          card.style.setProperty('--player-glow', `${p.color}55`);
+
+          const initial = p.name.charAt(0).toUpperCase();
+
+          card.innerHTML = `
+            <div class="player-card-header">
+              <div class="player-card-name">
+                <span class="player-initial-bubble">${initial}</span>
+                <span>${p.name}</span>
+                ${p.isAi ? '<span style="font-size: 0.65rem; background: rgba(255,255,255,0.1); padding: 2px 4px; border-radius: 4px;">BOT</span>' : ''}
+              </div>
+              <span class="turn-pulsar"></span>
+            </div>
+            <div class="player-score-val" id="playerScore_${idx}">${p.score}</div>
+          `;
+          arenaScoreboard.appendChild(card);
+        });
+      }
+
+      function updateStatusBanner(state, customText = null) {
+        const cur = state.players[state.activePlayerIndex];
+        const pulsar = arenaStatusBanner.querySelector('.turn-pulsar');
+        if (pulsar && cur) {
+          pulsar.style.setProperty('--player-color', cur.color);
+        }
+
+        if (customText) {
+          arenaStatusText.textContent = customText;
+        } else if (state.statusText) {
+          arenaStatusText.textContent = state.statusText;
+        } else if (cur) {
+          arenaStatusText.textContent = cur.isAi
+            ? `${cur.name.toUpperCase()} IS THINKING...`
+            : `${cur.name.toUpperCase()}'S TURN`;
+        }
+      }
+
+      function playSoundsFromResult(soundList) {
+        if (!Array.isArray(soundList)) return;
+        soundList.forEach((name) => {
+          if (Sounds[name]) Sounds[name]();
+        });
+      }
+
+      function formatNowTime() {
+        return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function scheduleAiTurnIfNeeded(state) {
+        if (!state.triggerAi || !state.isGameActive || state.isPaused) return;
+        setTimeout(() => {
+          if (!pyFns) return;
+          const res = callPy('makeAiMove', formatNowTime());
+          if (res.accepted) {
+            processMoveResult(res);
+          }
+        }, 450);
+      }
+
+      function processMoveResult(res) {
+        cachedIsGameActive = res.isGameActive;
+        playSoundsFromResult(res.sounds);
+        renderActiveBoard(res);
+        renderScoreboard(res);
+
+        if (res.saveStats && res.stats) {
+          saveStats(res.stats);
+        }
+
+        if (res.gameOver) {
+          if (timerInterval) clearInterval(timerInterval);
+          presentGameOver(res.gameOver);
+          return;
+        }
+
+        updateStatusBanner(res);
+        scheduleAiTurnIfNeeded(res);
+      }
+
+      function presentGameOver(gameOver) {
+        if (gameOver.mode === 'tournament_next') {
+          showView('tournament');
+          return;
+        }
+
+        const modal = gameOver.modal;
+        gameOverTitle.textContent = modal.title;
+        gameOverTitle.style.color = modal.color;
+        gameOverSubtext.textContent = modal.subtext;
+        gameOverScoreSummary.innerHTML = modal.rows
+          .map(r => `<div style="display:flex; justify-content:space-between; margin:4px 0; color:${r.color}; font-weight:700;"><span>${r.name}</span><span>${r.text}</span></div>`)
+          .join('');
+        openModal(modalGameOver);
+      }
+
+      function renderActiveBoard(state) {
+        if (state.activeGameType === 'ttt') renderTicTacToeBoard(state);
+        if (state.activeGameType === 'sos') renderSOSBoard(state);
+        if (state.activeGameType === 'dnb') renderDotsAndBoxesBoard(state);
+      }
+
+      /* ---------------------------------------------------- */
+      /* 8. GAME 1: TIC TAC TOE RENDERER                      */
+      /* ---------------------------------------------------- */
+      function renderTicTacToeBoard(state) {
+        boardStage.innerHTML = '';
+        const grid = document.createElement('div');
+        grid.className = `ttt-grid grid-${state.activeGridSize}`;
+        const tttBoard = state.tttBoard || [];
+        const tttWinLine = state.tttWinLine;
+
+        for (let i = 0; i < tttBoard.length; i++) {
+          const cell = document.createElement('div');
+          cell.className = `ttt-cell ${tttBoard[i] ? 'occupied' : ''}`;
+          cell.dataset.index = i;
+          cell.setAttribute('role', 'button');
+          cell.setAttribute('aria-label', `Cell ${i + 1}`);
+
+          if (tttBoard[i]) {
+            cell.textContent = tttBoard[i].symbol;
+            cell.style.color = tttBoard[i].color;
+          }
+
+          if (tttWinLine && tttWinLine.includes(i)) {
+            cell.classList.add('winning');
+          }
+
+          cell.addEventListener('click', () => {
+            if (!pyFns) return;
+            const res = callPy('handleCellClick', i, formatNowTime());
+            if (res.accepted) {
+              processMoveResult(res);
+            }
+          });
+          grid.appendChild(cell);
+        }
+
+        boardStage.appendChild(grid);
+      }
+
+      /* ---------------------------------------------------- */
+      /* 9. GAME 2: SOS GAME RENDERER                         */
+      /* ---------------------------------------------------- */
+      btnLetterS.addEventListener('click', async () => {
+        Sounds.click();
+        await callPyAsync('setSosLetter', 'S');
+        btnLetterS.classList.add('active');
+        btnLetterO.classList.remove('active');
+      });
+
+      btnLetterO.addEventListener('click', async () => {
+        Sounds.click();
+        await callPyAsync('setSosLetter', 'O');
+        btnLetterO.classList.add('active');
+        btnLetterS.classList.remove('active');
+      });
+
+      function renderSOSBoard(state) {
+        boardStage.innerHTML = '';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'sos-stage-wrapper';
+
+        const size = state.activeGridSize;
+        const sosGrid = state.sosGrid || [];
+        const sosSequences = state.sosSequences || [];
+
+        const grid = document.createElement('div');
+        grid.className = 'sos-grid';
+        grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+        grid.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+
+        const fontSize = Math.max(16, Math.floor(260 / size));
+
+        for (let i = 0; i < sosGrid.length; i++) {
+          const cell = document.createElement('div');
+          cell.className = `sos-cell ${sosGrid[i] ? 'occupied' : ''}`;
+          cell.dataset.index = i;
+          cell.style.fontSize = `${fontSize}px`;
+          cell.setAttribute('role', 'button');
+          cell.setAttribute('aria-label', `SOS Cell ${i + 1}`);
+
+          if (sosGrid[i]) {
+            cell.textContent = sosGrid[i].letter;
+            cell.style.color = sosGrid[i].color;
+          }
+
+          cell.addEventListener('click', () => {
+            if (!pyFns) return;
+            const res = callPy('handleCellClick', i, formatNowTime());
+            if (res.accepted) {
+              processMoveResult(res);
+            }
+          });
+          grid.appendChild(cell);
+        }
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'sos-svg-overlay');
+        svg.setAttribute('viewBox', `0 0 ${size * 100} ${size * 100}`);
+
+        sosSequences.forEach(seq => {
+          const [i1, , i3] = seq.indices;
+          const r1 = Math.floor(i1 / size);
+          const c1 = i1 % size;
+          const r3 = Math.floor(i3 / size);
+          const c3 = i3 % size;
+
+          const x1 = c1 * 100 + 50;
+          const y1 = r1 * 100 + 50;
+          const x2 = c3 * 100 + 50;
+          const y2 = r3 * 100 + 50;
+
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', x1);
+          line.setAttribute('y1', y1);
+          line.setAttribute('x2', x2);
+          line.setAttribute('y2', y2);
+          line.setAttribute('stroke', seq.color);
+          line.setAttribute('stroke-width', '8');
+          line.setAttribute('stroke-linecap', 'round');
+          line.setAttribute('opacity', '0.85');
+          svg.appendChild(line);
+        });
+
+        wrapper.appendChild(grid);
+        wrapper.appendChild(svg);
+        boardStage.appendChild(wrapper);
+      }
+
+      /* ---------------------------------------------------- */
+      /* 10. GAME 3: DOTS AND BOXES RENDERER                  */
+      /* ---------------------------------------------------- */
+      function renderDotsAndBoxesBoard(state) {
+        boardStage.innerHTML = '';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'dnb-stage-wrapper';
+
+        const dnbState = state.dnbState;
+        const players = state.players;
+        const n = dnbState.gridSize;
+        const padding = 35;
+        const boardWidth = 460;
+        const step = (boardWidth - 2 * padding) / n;
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'dnb-svg');
+        svg.setAttribute('viewBox', `0 0 ${boardWidth} ${boardWidth}`);
+
+        // 1. Draw Box Rectangles
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const ownerIdx = dnbState.boxes[r][c];
+            const x = padding + c * step;
+            const y = padding + r * step;
+
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('class', 'dnb-box-rect');
+            rect.setAttribute('x', x);
+            rect.setAttribute('y', y);
+            rect.setAttribute('width', step);
+            rect.setAttribute('height', step);
+
+            if (ownerIdx !== null) {
+              const p = players[ownerIdx];
+              rect.setAttribute('fill', `${p.color}33`);
+              rect.setAttribute('stroke', p.color);
+              rect.setAttribute('stroke-width', '1.5');
+
+              const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+              text.setAttribute('class', 'dnb-box-text');
+              text.setAttribute('x', x + step / 2);
+              text.setAttribute('y', y + step / 2);
+              text.setAttribute('fill', p.color);
+              text.setAttribute('font-size', `${Math.max(14, step * 0.45)}px`);
+              text.textContent = p.name.charAt(0).toUpperCase();
+              svg.appendChild(rect);
+              svg.appendChild(text);
+            } else {
+              rect.setAttribute('fill', 'transparent');
+              svg.appendChild(rect);
+            }
+          }
+        }
+
+        // 2. Draw Horizontal Edges
+        for (let r = 0; r <= n; r++) {
+          for (let c = 0; c < n; c++) {
+            const isDrawn = dnbState.hEdges[r][c];
+            const x1 = padding + c * step;
+            const y1 = padding + r * step;
+            const x2 = x1 + step;
+            const y2 = y1;
+
+            const hitLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            hitLine.setAttribute('x1', x1);
+            hitLine.setAttribute('y1', y1);
+            hitLine.setAttribute('x2', x2);
+            hitLine.setAttribute('y2', y2);
+            hitLine.setAttribute('stroke', 'transparent');
+            hitLine.setAttribute('stroke-width', '24');
+            hitLine.setAttribute('cursor', isDrawn ? 'default' : 'pointer');
+
+            const visLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            visLine.setAttribute('class', `dnb-edge ${isDrawn ? 'drawn' : 'open'}`);
+            visLine.setAttribute('x1', x1);
+            visLine.setAttribute('y1', y1);
+            visLine.setAttribute('x2', x2);
+            visLine.setAttribute('y2', y2);
+            visLine.setAttribute('stroke', isDrawn ? 'var(--cyan)' : 'rgba(255, 255, 255, 0.12)');
+            visLine.setAttribute('stroke-width', isDrawn ? '5' : '3');
+            visLine.setAttribute('stroke-linecap', 'round');
+
+            if (!isDrawn) {
+              const clickHandler = () => {
+                if (!pyFns) return;
+                const res = callPy('handleEdgeClick', 'H', r, c, formatNowTime());
+                if (res.accepted) {
+                  processMoveResult(res);
+                }
+              };
+              hitLine.addEventListener('click', clickHandler);
+              visLine.addEventListener('click', clickHandler);
+            }
+
+            svg.appendChild(visLine);
+            svg.appendChild(hitLine);
+          }
+        }
+
+        // 3. Draw Vertical Edges
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c <= n; c++) {
+            const isDrawn = dnbState.vEdges[r][c];
+            const x1 = padding + c * step;
+            const y1 = padding + r * step;
+            const x2 = x1;
+            const y2 = y1 + step;
+
+            const hitLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            hitLine.setAttribute('x1', x1);
+            hitLine.setAttribute('y1', y1);
+            hitLine.setAttribute('x2', x2);
+            hitLine.setAttribute('y2', y2);
+            hitLine.setAttribute('stroke', 'transparent');
+            hitLine.setAttribute('stroke-width', '24');
+            hitLine.setAttribute('cursor', isDrawn ? 'default' : 'pointer');
+
+            const visLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            visLine.setAttribute('class', `dnb-edge ${isDrawn ? 'drawn' : 'open'}`);
+            visLine.setAttribute('x1', x1);
+            visLine.setAttribute('y1', y1);
+            visLine.setAttribute('x2', x2);
+            visLine.setAttribute('y2', y2);
+            visLine.setAttribute('stroke', isDrawn ? 'var(--cyan)' : 'rgba(255, 255, 255, 0.12)');
+            visLine.setAttribute('stroke-width', isDrawn ? '5' : '3');
+            visLine.setAttribute('stroke-linecap', 'round');
+
+            if (!isDrawn) {
+              const clickHandler = () => {
+                if (!pyFns) return;
+                const res = callPy('handleEdgeClick', 'V', r, c, formatNowTime());
+                if (res.accepted) {
+                  processMoveResult(res);
+                }
+              };
+              hitLine.addEventListener('click', clickHandler);
+              visLine.addEventListener('click', clickHandler);
+            }
+
+            svg.appendChild(visLine);
+            svg.appendChild(hitLine);
+          }
+        }
+
+        // 4. Draw Dot Markers
+        for (let r = 0; r <= n; r++) {
+          for (let c = 0; c <= n; c++) {
+            const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            dot.setAttribute('cx', padding + c * step);
+            dot.setAttribute('cy', padding + r * step);
+            dot.setAttribute('r', '5.5');
+            dot.setAttribute('fill', '#ffffff');
+            dot.setAttribute('filter', 'drop-shadow(0 0 3px rgba(0, 242, 254, 0.8))');
+            svg.appendChild(dot);
+          }
+        }
+
+        wrapper.appendChild(svg);
+        boardStage.appendChild(wrapper);
+      }
+
+      /* ---------------------------------------------------- */
+      /* 11. UNDO, RESTART & PAUSE                            */
+      /* ---------------------------------------------------- */
+      btnArenaUndo.addEventListener('click', () => {
+        if (!pyFns) return;
+        const res = callPy('undoMove');
+        if (!res.undone) return;
+        Sounds.click();
+        renderActiveBoard(res);
+        renderScoreboard(res);
+        updateStatusBanner(res, res.statusText);
+      });
+
+      btnArenaRestart.addEventListener('click', async () => {
+        if (!cachedIsGameActive) {
+          const state = await callPyAsync('restartCurrentGame');
+          applyStartedGameState(state);
+          return;
+        }
+        if (cachedConfirmRestart) {
+          requestConfirm('RESTART MATCH', 'Are you sure you want to reset this match?', async () => {
+            const state = await callPyAsync('restartCurrentGame');
+            applyStartedGameState(state);
+          });
+        } else {
+          const state = await callPyAsync('restartCurrentGame');
+          applyStartedGameState(state);
+        }
+      });
+
+      btnArenaPause.addEventListener('click', () => {
+        if (!pyFns) return;
+        const res = callPy('setPaused', true);
+        if (!res.changed) return;
+        openModal(modalPause);
+      });
+
+      btnPauseResume.addEventListener('click', () => {
+        if (pyFns) {
+          const res = callPy('setPaused', false);
+          if (res.changed) {
+            const snap = callPy('getSnapshot');
+            scheduleAiTurnIfNeeded({ ...snap, triggerAi: Boolean(snap.players[snap.activePlayerIndex]?.isAi) });
+          }
+        }
+        closeModal(modalPause);
+      });
+
+      btnPauseRestart.addEventListener('click', async () => {
+        closeModal(modalPause);
+        const state = await callPyAsync('restartCurrentGame');
+        applyStartedGameState(state);
+      });
+
+      btnPauseSettings.addEventListener('click', async () => {
+        closeModal(modalPause);
+        await syncAndOpenSettingsModal();
+      });
+
+      btnPauseExit.addEventListener('click', async () => {
+        closeModal(modalPause);
+        const res = await callPyAsync('exitGame');
+        cachedIsGameActive = res.isGameActive;
+        if (timerInterval) clearInterval(timerInterval);
+        showView('home');
+      });
+
+      btnArenaBack.addEventListener('click', async () => {
+        if (cachedIsGameActive) {
+          requestConfirm('EXIT MATCH', 'Leave the match and return to the main dashboard?', async () => {
+            const res = await callPyAsync('exitGame');
+            cachedIsGameActive = res.isGameActive;
+            if (timerInterval) clearInterval(timerInterval);
+            showView('home');
+          });
+        } else {
+          showView('home');
+        }
+      });
+
+      btnArenaHelp.addEventListener('click', () => {
+        openModal(modalHowToPlay);
+      });
+
+      btnGameOverRematch.addEventListener('click', async () => {
+        closeModal(modalGameOver);
+        const state = await callPyAsync('restartCurrentGame');
+        applyStartedGameState(state);
+      });
+
+      btnGameOverMenu.addEventListener('click', () => {
+        closeModal(modalGameOver);
+        showView('home');
+      });
+
+      /* ---------------------------------------------------- */
+      /* 12. TOURNAMENT ENGINE UI                             */
+      /* ---------------------------------------------------- */
+      function openTournamentSetup() {
+        renderTournPlayerInputs();
+        openModal(modalTournSetup);
+      }
+
+      function renderTournPlayerInputs() {
+        const activePill = tournPlayerCountPills.querySelector('.pill-btn.active');
+        const mode = activePill ? activePill.dataset.tournCount : '2';
+        const isAi = mode === 'ai';
+        const count = isAi ? 2 : parseInt(mode, 10);
+
+        tournPlayerInputsList.innerHTML = '';
+        const defaultNames = ['Ronak', 'Rahul', 'Aman', 'Aryan'];
+
+        for (let i = 0; i < count; i++) {
+          const row = document.createElement('div');
+          row.className = 'player-row';
+          const color = DEFAULT_COLORS[i % DEFAULT_COLORS.length];
+          const isBot = isAi && i === 1;
+          const defaultName = isBot ? 'Computer (AI)' : (defaultNames[i] || `Player ${i + 1}`);
+
+          row.innerHTML = `
+            <div class="color-picker-dot" style="background-color: ${color}; color: ${color};"></div>
+            <input type="text" class="text-input tourn-name-input" value="${defaultName}" ${isBot ? 'readonly' : ''} placeholder="Player ${i + 1} Name">
+            <span style="font-size: 0.75rem; font-weight: 800; color: ${color};">${isBot ? 'BOT' : `P${i + 1}`}</span>
+          `;
+          tournPlayerInputsList.appendChild(row);
+        }
+      }
+
+      tournPlayerCountPills.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tournPlayerCountPills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderTournPlayerInputs();
+        });
+      });
+
+      tournLengthPills.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tournLengthPills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      tournGameSelectPills.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tournGameSelectPills.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      btnStartTournConfirmed.addEventListener('click', async () => {
+        const gamePill = tournGameSelectPills.querySelector('.pill-btn.active');
+        const lengthPill = tournLengthPills.querySelector('.pill-btn.active');
+        const countPill = tournPlayerCountPills.querySelector('.pill-btn.active');
+
+        const game = gamePill ? gamePill.dataset.tournGame : 'ttt';
+        const bestOf = lengthPill ? parseInt(lengthPill.dataset.bestOf, 10) : 5;
+
+        const isAi = countPill && countPill.dataset.tournCount === 'ai';
+        const count = isAi ? 2 : parseInt(countPill.dataset.tournCount, 10);
+
+        const nameInputs = tournPlayerInputsList.querySelectorAll('.tourn-name-input');
+        const players = [];
+
+        for (let i = 0; i < count; i++) {
+          const isBot = isAi && i === 1;
+          const name = nameInputs[i] && nameInputs[i].value.trim() ? nameInputs[i].value.trim() : (isBot ? 'Computer' : `Player ${i + 1}`);
+          players.push({
+            name,
+            color: DEFAULT_COLORS[i % DEFAULT_COLORS.length],
+            isAi: isBot,
+            seriesWins: 0,
+            score: 0
+          });
+        }
+
+        await callPyAsync('startTournament', game, bestOf, JSON.stringify(players));
+        closeModal(modalTournSetup);
+        showView('tournament');
+      });
+
+      function renderTournamentView() {
+        if (!pyFns) return;
+        const data = callPy('getTournamentView');
+        const { targetWins, seriesBadge, gameTypeLabel, players } = data;
+
+        document.getElementById('tournSeriesBadge').textContent = seriesBadge;
+        document.getElementById('tournGameTypeBadge').textContent = gameTypeLabel;
+
+        const container = document.getElementById('tournSeriesBars');
+        container.innerHTML = '';
+
+        players.forEach(p => {
+          const row = document.createElement('div');
+          row.className = 'series-player-row';
+          row.style.setProperty('--pip-color', p.color);
+
+          let pipsHtml = '';
+          for (let w = 0; w < targetWins; w++) {
+            const isWon = w < p.seriesWins;
+            pipsHtml += `<div class="series-pip ${isWon ? 'won' : ''}"></div>`;
+          }
+
+          row.innerHTML = `
+            <div style="width: 140px; font-weight: 800; color: ${p.color}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              ${p.name}
+            </div>
+            <div class="series-pips">${pipsHtml}</div>
+            <div style="font-weight: 900; margin-left: auto;">${p.seriesWins} Wins</div>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      document.getElementById('btnTournPlayNext').addEventListener('click', async () => {
+        const state = await callPyAsync('startNextTournamentRound');
+        applyStartedGameState(state);
+      });
+
+      document.getElementById('btnTournSetupNew').addEventListener('click', () => {
+        openTournamentSetup();
+      });
+
+      document.getElementById('btnTournBackHome').addEventListener('click', () => {
+        showView('home');
+      });
+
+      /* ---------------------------------------------------- */
+      /* 13. SETTINGS & STATS DIALOGS                         */
+      /* ---------------------------------------------------- */
+      function renderStatsModalData(summary) {
+        const appStats = summary.stats;
+        document.getElementById('statTotalMatches').textContent = appStats.totalMatches;
+        document.getElementById('statTotalWins').textContent = appStats.totalWins;
+        document.getElementById('statTotalDraws').textContent = appStats.totalDraws;
+        document.getElementById('statTttWinRate').textContent = `${summary.tttRate}%`;
+        document.getElementById('statHighestSos').textContent = appStats.highestSosMatch;
+        document.getElementById('statHighestDnb').textContent = appStats.highestDnbMatch;
+
+        const list = document.getElementById('statsHistoryList');
+        if (!appStats.recentMatches || appStats.recentMatches.length === 0) {
+          list.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">No matches recorded yet.</div>';
+        } else {
+          list.innerHTML = appStats.recentMatches.map(m => `
+            <div class="history-item">
+              <div>
+                <strong style="color: var(--cyan);">${m.game}</strong>
+                <span style="color: var(--text-muted); font-size: 0.75rem; margin-left: 8px;">${m.date}</span>
+                <div style="font-size: 0.8rem; color: #cbd5e1; margin-top: 2px;">${m.scores}</div>
+              </div>
+              <div style="font-weight: 800; color: #10b981;">${m.winner}</div>
+            </div>
+          `).join('');
+        }
+      }
+
+      async function updateStatsModal() {
+        const summary = await callPyAsync('getStatsSummary');
+        renderStatsModalData(summary);
+      }
+
+      btnStatsMenu.addEventListener('click', async () => {
+        await updateStatsModal();
+        openModal(modalStats);
+      });
+
+      btnHomeStats.addEventListener('click', async () => {
+        await updateStatsModal();
+        openModal(modalStats);
+      });
+
+      document.getElementById('btnResetStats').addEventListener('click', () => {
+        requestConfirm('RESET ALL STATS', 'Are you sure you want to erase all your match records and statistics?', async () => {
+          const summary = await callPyAsync('resetStats');
+          saveStats(summary.stats);
+          renderStatsModalData(summary);
+        });
+      });
+
+      async function syncAndOpenSettingsModal() {
+        const snap = await callPyAsync('getSnapshot');
+        cachedSettings = snap.settings;
+        document.getElementById('settingSfx').checked = cachedSettings.sfx;
+        document.getElementById('settingBgm').checked = cachedSettings.bgm;
+        document.getElementById('settingAnimations').checked = cachedSettings.animations;
+        document.getElementById('settingConfirmRestart').checked = cachedSettings.confirmRestart;
+
+        document.querySelectorAll('#settingsAiPills .pill-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.defaultAi === cachedSettings.defaultAiDiff);
+        });
+
+        openModal(modalSettings);
+      }
+
+      btnSettingsMenu.addEventListener('click', syncAndOpenSettingsModal);
+
+      async function applySettingPatch(patch) {
+        const res = await callPyAsync('updateSettings', JSON.stringify(patch));
+        cachedSettings = res.settings;
+        sfxEnabled = Boolean(cachedSettings.sfx);
+        cachedConfirmRestart = Boolean(cachedSettings.confirmRestart);
+        saveSettings(cachedSettings);
+      }
+
+      document.getElementById('settingSfx').addEventListener('change', async (e) => {
+        await applySettingPatch({ sfx: e.target.checked });
+      });
+
+      document.getElementById('settingBgm').addEventListener('change', async (e) => {
+        toggleBgm(e.target.checked);
+        await applySettingPatch({ bgm: e.target.checked });
+      });
+
+      document.getElementById('settingAnimations').addEventListener('change', async (e) => {
+        await applySettingPatch({ animations: e.target.checked });
+      });
+
+      document.getElementById('settingConfirmRestart').addEventListener('change', async (e) => {
+        await applySettingPatch({ confirmRestart: e.target.checked });
+      });
+
+      document.querySelectorAll('#settingsAiPills .pill-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          document.querySelectorAll('#settingsAiPills .pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          await applySettingPatch({ defaultAiDiff: btn.dataset.defaultAi });
+        });
+      });
+
+      document.getElementById('btnResetAllData').addEventListener('click', () => {
+        requestConfirm('CLEAR ALL DATA', 'This will wipe all preferences, profiles, tournament progress, and statistics.', async () => {
+          localStorage.clear();
+          await callPyAsync('resetAllData');
+          closeModal(modalSettings);
+          window.location.reload();
+        });
+      });
+
+      btnAudioToggle.addEventListener('click', async () => {
+        sfxEnabled = !sfxEnabled;
+        await applySettingPatch({ sfx: sfxEnabled });
+        btnAudioToggle.classList.toggle('active', sfxEnabled);
+        if (sfxEnabled) Sounds.click();
+      });
+
+      btnHowToPlayMenu.addEventListener('click', () => {
+        openModal(modalHowToPlay);
+      });
+
+      btnTournamentMenu.addEventListener('click', () => {
+        openTournamentSetup();
+      });
+
+      btnHomeTournament.addEventListener('click', () => {
+        openTournamentSetup();
+      });
+
+      brandBtn.addEventListener('click', () => {
+        if (cachedIsGameActive) {
+          requestConfirm('RETURN HOME', 'Exit current game and return to dashboard?', async () => {
+            const res = await callPyAsync('exitGame');
+            cachedIsGameActive = res.isGameActive;
+            if (timerInterval) clearInterval(timerInterval);
+            showView('home');
+          });
+        } else {
+          showView('home');
+        }
+      });
+
+      /* ---------------------------------------------------- */
+      /* 14. AUTOSTART FOR BROWSER AUTOMATION / TESTABILITY    */
+      /* ---------------------------------------------------- */
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('autostart') === '1') {
+        const testGame = urlParams.get('game') || 'ttt';
+        const testSize = parseInt(urlParams.get('size') || '3', 10);
+        startNewGame(testGame, testSize, [
+          { name: 'Ronak', color: '#00f2fe', isAi: false, score: 0 },
+          { name: 'Rahul', color: '#a855f7', isAi: false, score: 0 }
+        ]);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EREN SURVIVAL — The Final Mission</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-0:#05070d;--bg-1:#0b0f1a;--ink:#e9edf7;--muted:#9aa4bf;
+  --gold:#ffcc4d;--crimson:#e02424;--blue:#3b82f6;--navy:#0f172a;
+  --green:#22c55e;--orange:#ff7a1a;
+}
+html,body{height:100%}
+body{
+  font-family:'Rajdhani',sans-serif;color:var(--ink);
+  background:
+    radial-gradient(1200px 700px at 20% -10%,#3b1a12 0%,transparent 60%),
+    radial-gradient(1000px 600px at 90% 10%,#2a1030 0%,transparent 55%),
+    linear-gradient(180deg,#05070d 0%,#0a0e18 60%,#05070d 100%);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:24px;overflow:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;
+  background:
+    radial-gradient(2px 2px at 20% 30%,rgba(255,180,80,.35),transparent 60%),
+    radial-gradient(2px 2px at 70% 60%,rgba(255,120,50,.25),transparent 60%),
+    radial-gradient(1px 1px at 40% 80%,rgba(255,200,100,.35),transparent 60%);
+  animation:drift 18s linear infinite;opacity:.6;
+}
+@keyframes drift{from{transform:translateY(0)}to{transform:translateY(-40px)}}
+.frame{position:relative;width:1000px;max-width:100%}
+.brand{
+  display:flex;justify-content:space-between;align-items:end;margin-bottom:14px;
+  font-family:'Bebas Neue',sans-serif;letter-spacing:.18em;
+}
+.brand h1{font-size:34px;color:var(--gold);text-shadow:0 0 24px rgba(255,204,77,.35)}
+.brand h1 .sword{color:var(--crimson);margin-right:8px}
+.brand small{color:var(--muted);letter-spacing:.35em;font-size:12px}
+.stage{position:relative;border-radius:18px;overflow:hidden;
+  box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05) inset;
+}
+canvas{display:block;background:transparent}
+/* ============ HUD (Glassmorphism) ============ */
+.hud{position:absolute;inset:0;pointer-events:none;font-family:'Rajdhani',sans-serif;}
+.card{
+  position:absolute;pointer-events:auto;
+  background:linear-gradient(180deg,rgba(15,23,42,.55),rgba(9,12,22,.55));
+  backdrop-filter:blur(12px) saturate(140%);
+  -webkit-backdrop-filter:blur(12px) saturate(140%);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:12px 14px;color:var(--ink);
+  box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px rgba(255,204,77,.06) inset;
+}
+.card .label{font-family:'Bebas Neue',sans-serif;letter-spacing:.22em;font-size:12px;color:var(--muted)}
+.card .value{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:.06em;line-height:1}
+.hud-tl{top:16px;left:16px;min-width:260px;display:grid;gap:10px}
+.hud-tr{top:16px;right:16px;text-align:right;min-width:220px}
+.row{display:flex;align-items:center;gap:10px}
+.icon{font-size:16px;filter:drop-shadow(0 0 6px rgba(255,204,77,.5))}
+/* HP bar */
+.hp-wrap{width:100%}
+.hp-track{position:relative;height:14px;border-radius:8px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.12);overflow:hidden;box-shadow:inset 0 0 10px rgba(0,0,0,.5)}
+.hp-fill{height:100%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);
+  transition:width .2s ease;box-shadow:0 0 12px rgba(34,197,94,.45)}
+.hp-low{animation:pulse 0.9s infinite}
+@keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6)}}
+/* Progress mini bar */
+.mini{position:relative;height:8px;border-radius:6px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.1);overflow:hidden;margin-top:4px}
+.mini > span{display:block;height:100%;background:linear-gradient(90deg,#ff7a1a,#ffcc4d);box-shadow:0 0 10px rgba(255,122,26,.6)}
+/* Boss bar (top-center) */
+.boss-hud{position:absolute;top:14px;left:50%;transform:translateX(-50%);min-width:520px;display:none}
+.boss-hud.show{display:block;animation:fadeSlide .5s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
+.boss-title{font-family:'Bebas Neue',sans-serif;letter-spacing:.3em;color:#ffdca8;text-align:center;
+  text-shadow:0 0 18px rgba(224,36,36,.7);font-size:22px}
+.boss-track{height:16px;margin-top:6px;border-radius:10px;background:rgba(0,0,0,.5);
+  border:1px solid rgba(255,255,255,.12);overflow:hidden;position:relative}
+.boss-fill{height:100%;background:linear-gradient(90deg,#7f1d1d,#e02424,#fbbf24);
+  box-shadow:0 0 20px rgba(224,36,36,.7)}
+.boss-nums{text-align:center;font-family:'Rajdhani',sans-serif;color:#f8d488;letter-spacing:.15em;margin-top:4px;font-size:14px}
+/* Controls panel */
+.controls{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+  display:flex;gap:12px;pointer-events:auto;font-family:'Rajdhani',sans-serif;font-weight:600}
+.chip{
+  padding:8px 12px;border-radius:12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;
+  background:linear-gradient(180deg,rgba(15,23,42,.7),rgba(9,12,22,.7));
+  backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);
+  color:#e9edf7;box-shadow:0 8px 24px rgba(0,0,0,.4)
+}
+.chip b{color:var(--gold);margin-right:6px;font-family:'Bebas Neue',sans-serif;letter-spacing:.1em}
+/* Overlay screens */
+.screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  pointer-events:auto;text-align:center;padding:40px;
+  background:radial-gradient(ellipse at center,rgba(5,7,13,.5),rgba(5,7,13,.95));
+  backdrop-filter:blur(6px);animation:fade .5s ease}
+.screen.show{display:flex}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.panel{max-width:640px;padding:36px 40px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(15,23,42,.7),rgba(9,12,22,.85));
+  border:1px solid rgba(255,204,77,.18);
+  box-shadow:0 40px 120px rgba(0,0,0,.7),0 0 60px rgba(255,204,77,.08) inset}
+.eyebrow{font-family:'Bebas Neue',sans-serif;letter-spacing:.5em;color:#ffcc4d;font-size:14px;margin-bottom:8px}
+.title{font-family:'Bebas Neue',sans-serif;letter-spacing:.08em;font-size:64px;line-height:1;
+  color:#fff;text-shadow:0 0 40px rgba(255,204,77,.35)}
+.title.small{font-size:44px}
+.subtitle{font-family:'Rajdhani',sans-serif;color:#c8d0e6;letter-spacing:.18em;text-transform:uppercase;margin-top:10px;font-size:14px}
+.stars{font-size:34px;letter-spacing:12px;color:#ffcc4d;margin:14px 0;filter:drop-shadow(0 0 12px rgba(255,204,77,.5))}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 22px}
+.stat{padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);text-align:left}
+.stat .k{font-size:11px;color:#9aa4bf;letter-spacing:.2em;text-transform:uppercase}
+.stat .v{font-family:'Bebas Neue',sans-serif;font-size:26px;color:#ffcc4d;letter-spacing:.05em}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{
+  position:relative;cursor:pointer;user-select:none;
+  padding:12px 22px;border-radius:12px;font-family:'Bebas Neue',sans-serif;letter-spacing:.24em;
+  font-size:16px;color:#0b0f1a;background:linear-gradient(180deg,#ffdd77,#ffb020);
+  border:1px solid rgba(255,255,255,.35);box-shadow:0 12px 28px rgba(255,176,32,.35),0 0 0 1px rgba(0,0,0,.15) inset;
+  transition:transform .15s ease,box-shadow .2s ease,filter .2s ease}
+.btn.secondary{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));color:#e9edf7;border:1px solid rgba(255,255,255,.14)}
+.btn.danger{background:linear-gradient(180deg,#ff6b6b,#b91c1c);color:#fff}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 16px 34px rgba(255,176,32,.5)}
+.btn:active{transform:translateY(0)}
+.logo{font-family:'Bebas Neue',sans-serif;letter-spacing:.14em;font-size:88px;line-height:1;
+  background:linear-gradient(180deg,#fff8dc 0%,#ffcc4d 50%,#b06a12 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 60px rgba(255,204,77,.25);animation:glowBreath 3.6s ease-in-out infinite}
+@keyframes glowBreath{50%{filter:drop-shadow(0 0 20px rgba(255,204,77,.45))}}
+.menu-items{display:grid;gap:10px;margin-top:18px}
+.menu-item{padding:12px 20px;border-radius:12px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);color:#e9edf7;font-family:'Bebas Neue',sans-serif;letter-spacing:.28em;
+  cursor:pointer;transition:all .2s ease}
+.menu-item:hover{background:rgba(255,204,77,.1);border-color:rgba(255,204,77,.35);transform:translateX(4px)}
+.menu-item .k{color:var(--gold);margin-right:10px}
+.hint{margin-top:16px;color:#9aa4bf;letter-spacing:.2em;font-size:12px;text-transform:uppercase}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti span{position:absolute;top:-10px;width:8px;height:14px;background:var(--gold);opacity:.9;
+  animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(720px) rotate(720deg);opacity:.2}}
+.footer{margin-top:12px;color:#7a8399;font-family:'Rajdhani',sans-serif;letter-spacing:.28em;font-size:11px;text-transform:uppercase}
+@media (max-width:1040px){.frame{width:100%}canvas{width:100%;height:auto}}
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <div class="brand">
+    <h1><span class="sword">⚔</span>EREN SURVIVAL</h1>
+    <small>THE FINAL MISSION</small>
+  </div>
+
+  <div class="stage">
+    <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+    <!-- HUD -->
+    <div class="hud">
+      <!-- Top Left cards -->
+      <div class="hud-tl">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <div class="row"><span class="icon">❤️</span><span class="label">Health</span></div>
+            <div class="value" id="hpText">130</div>
+          </div>
+          <div class="hp-wrap" style="margin-top:8px">
+            <div class="hp-track"><div class="hp-fill" id="hpFill" style="width:100%"></div></div>
+          </div>
+        </div>
+
+        <div class="card" id="targetsCard">
+          <div class="row" style="justify-content:space-between">
+            <div class="row"><span class="icon">👹</span><span class="label">Targets Remaining</span></div>
+            <div class="value"><span id="targetsLeft">0</span><span style="color:#9aa4bf">/</span><span id="targetsTotal">0</span></div>
+          </div>
+          <div class="mini"><span id="targetsBar" style="width:0%"></span></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;letter-spacing:.18em;color:#9aa4bf;text-transform:uppercase">
+            <span>Enemies Deployed</span><span id="deployed">0</span>
+          </div>
+        </div>
+
+        <div class="card" id="fireCard" style="display:none">
+          <div class="row" style="justify-content:space-between">
+            <div class="row"><span class="icon">🔥</span><span class="label">Falling Fireballs</span></div>
+            <div class="value"><span id="fbCount">0</span><span style="color:#9aa4bf">/</span><span id="fbTotal">25</span></div>
+          </div>
+          <div class="mini"><span id="fbBar" style="width:0%;background:linear-gradient(90deg,#ff4500,#ffcc4d)"></span></div>
+        </div>
+      </div>
+
+      <!-- Top Right cards -->
+      <div class="hud-tr">
+        <div class="card">
+          <div class="label"><span class="icon">⚔</span> Mission Level</div>
+          <div class="value" id="levelText" style="color:#ffcc4d">01</div>
+        </div>
+        <div class="card" style="margin-top:10px">
+          <div class="label"><span class="icon">🏆</span> Total Missions Cleared</div>
+          <div class="value" id="clearedText" style="color:#ffcc4d">0</div>
+        </div>
+      </div>
+
+      <!-- Boss HUD -->
+      <div class="boss-hud" id="bossHud">
+        <div class="boss-title">⚠ <span id="bossName">TITAN COMMANDER</span></div>
+        <div class="boss-track"><div class="boss-fill" id="bossFill" style="width:100%"></div></div>
+        <div class="boss-nums"><span id="bossHp">700</span> / <span id="bossMax">700</span> HP</div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls">
+        <div class="chip"><b>◄ ►</b>Move</div>
+        <div class="chip"><b>⭡ / SPACE</b>Jump</div>
+        <div class="chip"><b>F</b>Attack</div>
+        <div class="chip"><b>R</b>Restart Mission</div>
+      </div>
+    </div>
+
+    <!-- START SCREEN -->
+    <div class="screen show" id="startScreen">
+      <div class="panel">
+        <div class="eyebrow">A CINEMATIC ACTION MISSION</div>
+        <div class="logo">EREN SURVIVAL</div>
+        <div class="subtitle">The Final Mission Begins</div>
+        <div class="menu-items">
+          <div class="menu-item" id="btnStart"><span class="k">▶</span>Start Campaign</div>
+          <div class="menu-item" id="btnHow"><span class="k">📖</span>How To Play</div>
+          <div class="menu-item" id="btnRecords"><span class="k">🏆</span>Records</div>
+          <div class="menu-item" id="btnSettings"><span class="k">⚙</span>Settings</div>
+        </div>
+        <div class="hint">Press SPACE to Begin Mission</div>
+      </div>
+    </div>
+
+    <!-- VICTORY -->
+    <div class="screen" id="victoryScreen">
+      <div class="panel">
+        <div class="eyebrow">MISSION REPORT</div>
+        <div class="title small">MISSION COMPLETE</div>
+        <div class="stars">★ ★ ★</div>
+        <div class="subtitle">Sector cleared. Prepare for next deployment.</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">Mission</div><div class="v" id="vLevel">01</div></div>
+          <div class="stat"><div class="k">Health Remaining</div><div class="v" id="vHp">130</div></div>
+          <div class="stat"><div class="k">Enemies Eliminated</div><div class="v" id="vKills">0</div></div>
+          <div class="stat"><div class="k">Mission Time</div><div class="v" id="vTime">0s</div></div>
+        </div>
+        <div class="btns">
+          <div class="btn" id="btnNext">Continue ▶</div>
+          <div class="btn secondary" id="btnReplay">Replay Mission</div>
+          <div class="btn secondary" id="btnMenu">Main Menu</div>
+        </div>
+        <div class="hint">Press SPACE to Continue</div>
+      </div>
+    </div>
+
+    <!-- FINAL VICTORY -->
+    <div class="screen" id="finalScreen">
+      <div class="confetti" id="confetti"></div>
+      <div class="panel">
+        <div class="eyebrow">CAMPAIGN COMPLETE</div>
+        <div class="title">ULTIMATE VICTORY</div>
+        <div class="subtitle">All 12 Missions Completed</div>
+        <div class="stars">🏆</div>
+        <div class="title small" style="color:#ffcc4d">ALL-TIME WARRIOR</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">Elite Rank</div><div class="v">S+</div></div>
+          <div class="stat"><div class="k">Total Missions Cleared</div><div class="v" id="fCleared">0</div></div>
+        </div>
+        <div class="btns">
+          <div class="btn" id="btnPlayAgain">Play Again</div>
+          <div class="btn secondary" id="btnMenu2">Main Menu</div>
+        </div>
+        <div class="hint">Press R to Play Again</div>
+      </div>
+    </div>
+
+    <!-- GAME OVER -->
+    <div class="screen" id="overScreen">
+      <div class="panel">
+        <div class="eyebrow">STATUS: KIA</div>
+        <div class="title small" style="color:#ff8a8a">MISSION FAILED</div>
+        <div class="subtitle">Regroup. Reload. Return stronger.</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">Mission Reached</div><div class="v" id="oLevel">01</div></div>
+          <div class="stat"><div class="k">Enemies Defeated</div><div class="v" id="oKills">0</div></div>
+          <div class="stat"><div class="k">Health Remaining</div><div class="v" id="oHp">0</div></div>
+          <div class="stat"><div class="k">Total Missions</div><div class="v" id="oCleared">0</div></div>
+        </div>
+        <div class="btns">
+          <div class="btn danger" id="btnRetry">Retry Mission</div>
+          <div class="btn secondary" id="btnMenu3">Main Menu</div>
+        </div>
+        <div class="hint">Press R to Restart Mission</div>
+      </div>
+    </div>
+
+    <!-- INFO MODAL (How To Play / Records / Settings) -->
+    <div class="screen" id="infoScreen">
+      <div class="panel">
+        <div class="eyebrow" id="infoEyebrow">MISSION BRIEFING</div>
+        <div class="title small" id="infoTitle">HOW TO PLAY</div>
+        <div class="subtitle" id="infoSubtitle" style="text-transform:none;letter-spacing:.08em;line-height:1.7;margin-top:14px"></div>
+        <div class="stat-grid" id="infoStats" style="display:none">
+          <div class="stat"><div class="k">Total Missions Cleared</div><div class="v" id="infoCleared">0</div></div>
+          <div class="stat"><div class="k">Current Mission</div><div class="v" id="infoLevel">01</div></div>
+        </div>
+        <div class="btns" style="margin-top:22px">
+          <div class="btn" id="btnCloseInfo">Back</div>
+        </div>
+        <div class="hint">Press ESC to Close</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">EREN SURVIVAL • Premium Edition • 12 Missions</div>
+</div>
+
+<!-- PYTHON GAME ENGINE (Executed via Pyodide) -->
+<script id="python-game-engine" type="text/python">
+import json
+import math
+import random
+import time
+
+TOTAL_LEVELS = 12
+RANDOM_FIREBALLS_PER_LEVEL = 25
+GROUND = 520
+
+
+class ErenSurvivalGame:
+    def __init__(self):
+        self.game_state = "start"
+        self.current_level = 1
+        self.enemies_to_spawn = 0
+        self.enemies_spawned = 0
+        self.enemies_remaining = 0
+        self.spawn_delay = 0
+        self.level_complete = False
+        self.game_completed = False
+        self.total_missions_cleared = 0
+        self.random_fireballs_spawned = 0
+        self.random_fireball_timer = 0
+
+        self.kills_this_level = 0
+        self.level_start_time = time.monotonic()
+
+        self.player = {
+            "x": 100.0,
+            "y": 450.0,
+            "w": 30,
+            "h": 50,
+            "vx": 0.0,
+            "vy": 0.0,
+            "speed": 6,
+            "jump": -16,
+            "hp": 130,
+            "maxHp": 130,
+            "facing": 1,
+            "grounded": False,
+            "invincible": 0,
+        }
+        self.enemies = []
+        self.bullets = []
+        self.fireballs = []
+        self.random_fireballs = []
+        self.obstacles = []
+        self.boss = None
+        self.bosses = []
+        self.shoot_cooldown = 0
+
+        self.particles = []
+        self.shake = 0.0
+
+    def hard_mode_active(self):
+        return self.current_level >= 7
+
+    def get_level_type(self, level):
+        l = ((level - 1) % 6) + 1
+        if l == 1:
+            return "small"
+        if l == 2 or l == 3:
+            return "medium"
+        if l == 4:
+            return "obstacle"
+        if l == 5:
+            return "singleBoss"
+        return "doubleBoss"
+
+    def spawn_particles(self, x, y, color, count=8, speed=3):
+        for _ in range(count):
+            self.particles.append({
+                "x": x,
+                "y": y,
+                "vx": (random.random() - 0.5) * speed * 2,
+                "vy": (random.random() - 0.5) * speed * 2,
+                "life": 30,
+                "color": color,
+            })
+
+    def update_particles(self):
+        for i in range(len(self.particles) - 1, -1, -1):
+            p = self.particles[i]
+            p["x"] += p["vx"]
+            p["y"] += p["vy"]
+            p["vy"] += 0.1
+            p["life"] -= 1
+            if p["life"] <= 0:
+                self.particles.pop(i)
+
+    def init_level(self, level):
+        self.current_level = int(level)
+        self.enemies = []
+        self.bullets = []
+        self.fireballs = []
+        self.random_fireballs = []
+        self.obstacles = []
+        self.boss = None
+        self.bosses = []
+        self.enemies_spawned = 0
+        self.enemies_remaining = 0
+        self.spawn_delay = 0
+        self.level_complete = False
+        self.shoot_cooldown = 0
+        self.random_fireballs_spawned = 0
+        self.random_fireball_timer = 60
+        self.kills_this_level = 0
+        self.level_start_time = time.monotonic()
+        self.player["x"] = 100.0
+        self.player["y"] = 450.0
+        self.player["vx"] = 0.0
+        self.player["vy"] = 0.0
+
+        level_type = self.get_level_type(self.current_level)
+        if level_type == "small":
+            self.enemies_to_spawn = 10
+        elif level_type == "medium":
+            self.enemies_to_spawn = 15
+        elif level_type == "obstacle":
+            self.enemies_to_spawn = 15
+            self.obstacles = [
+                {"x": 280, "y": GROUND - 80, "w": 60, "h": 80},
+                {"x": 480, "y": GROUND - 100, "w": 70, "h": 100},
+                {"x": 720, "y": GROUND - 70, "w": 50, "h": 70},
+            ]
+        elif level_type == "singleBoss":
+            self.boss = {"x": 800.0, "y": 370.0, "w": 120, "h": 140, "hp": 700, "maxHp": 700, "shootTimer": 0}
+            self.game_state = "bossFight"
+            return
+        elif level_type == "doubleBoss":
+            self.bosses = [
+                {"x": 60.0, "y": 370.0, "w": 120, "h": 140, "hp": 700, "maxHp": 700, "shootTimer": 0, "side": -1},
+                {"x": 820.0, "y": 370.0, "w": 120, "h": 140, "hp": 700, "maxHp": 700, "shootTimer": 30, "side": 1},
+            ]
+            self.game_state = "bossFight"
+            return
+
+        self.enemies_remaining = self.enemies_to_spawn
+        self.game_state = "playing"
+
+    def start_new(self):
+        self.game_completed = False
+        self.total_missions_cleared = 0
+        self.player["hp"] = self.player["maxHp"]
+        self.init_level(1)
+        return self.build_snapshot()
+
+    def to_menu(self):
+        self.game_state = "start"
+        return self.build_snapshot()
+
+    def next_level(self):
+        if not self.game_completed:
+            self.init_level(self.current_level + 1)
+        return self.build_snapshot()
+
+    def replay_or_retry(self):
+        self.player["hp"] = self.player["maxHp"]
+        self.init_level(self.current_level)
+        return self.build_snapshot()
+
+    def update_player(self, left, right, space, up, key_f):
+        p = self.player
+        p["vx"] = 0.0
+        if left:
+            p["vx"] = -p["speed"]
+            p["facing"] = -1
+        if right:
+            p["vx"] = p["speed"]
+            p["facing"] = 1
+        if (space or up) and p["grounded"]:
+            p["vy"] = p["jump"]
+            p["grounded"] = False
+
+        self.shoot_cooldown -= 1
+        if key_f and self.shoot_cooldown <= 0:
+            self.bullets.append({
+                "x": p["x"] + p["w"] if p["facing"] > 0 else p["x"] - 14,
+                "y": p["y"] + 25,
+                "vx": p["facing"] * 14,
+                "vy": 0,
+                "w": 14,
+                "h": 6,
+            })
+            self.spawn_particles(
+                p["x"] + p["w"] if p["facing"] > 0 else p["x"],
+                p["y"] + 28,
+                "#7fd7ff",
+                5,
+                2,
+            )
+            self.shoot_cooldown = 8
+
+        p["vy"] += 0.9
+        p["x"] += p["vx"]
+        p["y"] += p["vy"]
+
+        if p["y"] + p["h"] >= GROUND:
+            p["y"] = GROUND - p["h"]
+            p["vy"] = 0.0
+            p["grounded"] = True
+        if p["x"] < 0:
+            p["x"] = 0.0
+        if p["x"] + p["w"] > 1000:
+            p["x"] = float(1000 - p["w"])
+
+        for obs in self.obstacles:
+            if (
+                p["x"] < obs["x"] + obs["w"]
+                and p["x"] + p["w"] > obs["x"]
+                and p["y"] < obs["y"] + obs["h"]
+                and p["y"] + p["h"] > obs["y"]
+            ):
+                if p["vx"] > 0:
+                    p["x"] = float(obs["x"] - p["w"])
+                if p["vx"] < 0:
+                    p["x"] = float(obs["x"] + obs["w"])
+
+        if p["invincible"] > 0:
+            p["invincible"] -= 1
+
+    def spawn_enemy(self):
+        if self.enemies_spawned >= self.enemies_to_spawn or self.level_complete:
+            return
+        self.spawn_delay -= 1
+        if self.spawn_delay <= 0:
+            side = random.random() < 0.5
+            cycle_level = ((self.current_level - 1) % 6) + 1
+            if cycle_level == 1:
+                speed = 1.2
+            elif cycle_level == 2:
+                speed = 2.0
+            elif cycle_level == 3:
+                speed = 2.8
+            else:
+                speed = 2.5
+            self.enemies.append({
+                "x": -30.0 if side else 1030.0,
+                "y": float(GROUND - 40),
+                "w": 28,
+                "h": 40,
+                "speed": speed,
+                "dir": 1 if side else -1,
+                "vy": 0.0,
+                "grounded": True,
+                "dodgeCooldown": 0,
+            })
+            self.enemies_spawned += 1
+            self.spawn_delay = max(20, 45 - (cycle_level * 4))
+
+    def update_enemies(self):
+        p = self.player
+        hard = self.hard_mode_active()
+        for i in range(len(self.enemies) - 1, -1, -1):
+            e = self.enemies[i]
+            if hard:
+                if e["dodgeCooldown"] > 0:
+                    e["dodgeCooldown"] -= 1
+                if e["grounded"] and e["dodgeCooldown"] == 0:
+                    for b in self.bullets:
+                        same_line = abs(b["y"] - (e["y"] + e["h"] / 2)) < 40
+                        moving_toward = (
+                            (b["vx"] > 0 and b["x"] < e["x"] and (e["x"] - b["x"]) < 140)
+                            or (b["vx"] < 0 and b["x"] > e["x"] and (b["x"] - (e["x"] + e["w"])) < 140)
+                        )
+                        if same_line and moving_toward:
+                            e["vy"] = -12.0
+                            e["grounded"] = False
+                            e["dodgeCooldown"] = 45
+                            break
+                if e["grounded"] and e["dodgeCooldown"] == 0 and random.random() < 0.005:
+                    e["vy"] = -10.0
+                    e["grounded"] = False
+                    e["dodgeCooldown"] = 60
+
+            e["vy"] += 0.9
+            e["y"] += e["vy"]
+            if e["y"] + e["h"] >= GROUND:
+                e["y"] = float(GROUND - e["h"])
+                e["vy"] = 0.0
+                e["grounded"] = True
+
+            e["x"] += e["dir"] * e["speed"]
+            if e["x"] < p["x"]:
+                e["dir"] = 1
+            if e["x"] > p["x"] + 50:
+                e["dir"] = -1
+
+            if abs(e["x"] - p["x"]) < 30 and abs(e["y"] - p["y"]) < 50 and p["invincible"] == 0:
+                p["hp"] -= 10
+                p["invincible"] = 90
+                self.shake = 8.0
+                self.spawn_particles(p["x"] + 15, p["y"] + 25, "#ff4444", 10, 3)
+                self.enemies.pop(i)
+                self.enemies_remaining -= 1
+                continue
+
+            if e["x"] < -50 or e["x"] > 1050:
+                self.enemies.pop(i)
+                self.enemies_remaining -= 1
+
+    def update_bullets(self):
+        final_win_triggered = False
+        for i in range(len(self.bullets) - 1, -1, -1):
+            b = self.bullets[i]
+            b["x"] += b["vx"]
+            b["y"] += b["vy"]
+            if b["x"] < -20 or b["x"] > 1020 or b["y"] > 600:
+                self.bullets.pop(i)
+                continue
+
+            hit = False
+            for j in range(len(self.enemies) - 1, -1, -1):
+                e = self.enemies[j]
+                if (
+                    b["x"] < e["x"] + e["w"]
+                    and b["x"] + b["w"] > e["x"]
+                    and b["y"] < e["y"] + e["h"]
+                    and b["y"] + b["h"] > e["y"]
+                ):
+                    self.spawn_particles(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2, "#ffb347", 12, 3)
+                    self.enemies.pop(j)
+                    self.bullets.pop(i)
+                    self.enemies_remaining -= 1
+                    self.kills_this_level += 1
+                    hit = True
+                    break
+            if hit:
+                continue
+
+            if (
+                self.boss
+                and b["x"] < self.boss["x"] + self.boss["w"]
+                and b["x"] + b["w"] > self.boss["x"]
+                and b["y"] < self.boss["y"] + 60
+                and b["y"] + b["h"] > self.boss["y"]
+            ):
+                self.boss["hp"] -= 35
+                self.bullets.pop(i)
+                self.spawn_particles(b["x"], b["y"], "#ffcc4d", 8, 3)
+                self.shake = 3.0
+                if self.boss["hp"] <= 0:
+                    self.boss = None
+                    self.game_state = "victory"
+                    self.level_complete = True
+                    self.shake = 14.0
+                continue
+
+            for k in range(len(self.bosses) - 1, -1, -1):
+                bs = self.bosses[k]
+                if (
+                    b["x"] < bs["x"] + bs["w"]
+                    and b["x"] + b["w"] > bs["x"]
+                    and b["y"] < bs["y"] + 60
+                    and b["y"] + b["h"] > bs["y"]
+                ):
+                    bs["hp"] -= 35
+                    self.bullets.pop(i)
+                    self.spawn_particles(b["x"], b["y"], "#ffcc4d", 8, 3)
+                    self.shake = 3.0
+                    if bs["hp"] <= 0:
+                        self.bosses.pop(k)
+                        self.shake = 10.0
+                    if len(self.bosses) == 0:
+                        self.level_complete = True
+                        if self.current_level >= TOTAL_LEVELS:
+                            self.game_completed = True
+                            self.total_missions_cleared += 1
+                            self.game_state = "finalVictory"
+                            final_win_triggered = True
+                        else:
+                            self.game_state = "victory"
+                    break
+        return final_win_triggered
+
+    def update_single_boss(self, bs):
+        p = self.player
+        if bs["x"] > p["x"] + 100:
+            bs["x"] -= 1
+        if bs["x"] < p["x"] - 100:
+            bs["x"] += 1
+        bs["shootTimer"] += 1
+        if bs["shootTimer"] > 70:
+            tx = p["x"] + p["w"] / 2
+            ty = p["y"] + p["h"] / 2
+            ox = bs["x"] + bs["w"] / 2
+            oy = bs["y"] + 60
+            dx = tx - ox
+            dy = ty - oy
+            dist = math.sqrt(dx * dx + dy * dy) or 1
+            sp = 9
+            self.fireballs.append({
+                "x": ox - 8,
+                "y": oy,
+                "vx": (dx / dist) * sp,
+                "vy": (dy / dist) * sp,
+                "w": 16,
+                "h": 16,
+            })
+            bs["shootTimer"] = 0
+
+    def update_boss(self):
+        if self.boss:
+            self.update_single_boss(self.boss)
+        for bs in self.bosses:
+            self.update_single_boss(bs)
+
+        p = self.player
+        for i in range(len(self.fireballs) - 1, -1, -1):
+            fb = self.fireballs[i]
+            fb["x"] += fb["vx"]
+            fb["y"] += fb["vy"]
+            fb["vy"] += 0.05
+            if fb["x"] < -20 or fb["x"] > 1020 or fb["y"] > 600:
+                self.fireballs.pop(i)
+                continue
+            if (
+                fb["x"] < p["x"] + p["w"]
+                and fb["x"] + fb["w"] > p["x"]
+                and fb["y"] < p["y"] + p["h"]
+                and fb["y"] + fb["h"] > p["y"]
+                and p["invincible"] == 0
+            ):
+                p["hp"] -= 10
+                p["invincible"] = 90
+                self.shake = 8.0
+                self.spawn_particles(p["x"] + 15, p["y"] + 25, "#ff7a1a", 12, 3)
+                self.fireballs.pop(i)
+
+    def update_random_fireballs(self):
+        if not self.hard_mode_active():
+            return
+        p = self.player
+        if (
+            self.random_fireballs_spawned < RANDOM_FIREBALLS_PER_LEVEL
+            and self.game_state not in ("victory", "finalVictory", "gameOver")
+        ):
+            self.random_fireball_timer -= 1
+            if self.random_fireball_timer <= 0:
+                target_x = p["x"] + p["w"] / 2 + (random.random() - 0.5) * 120
+                start_x = max(20.0, min(980.0, target_x))
+                self.random_fireballs.append({
+                    "x": start_x,
+                    "y": -20.0,
+                    "vx": (p["x"] + p["w"] / 2 - start_x) * 0.008,
+                    "vy": 9.0,
+                    "w": 18,
+                    "h": 18,
+                })
+                self.random_fireballs_spawned += 1
+                self.random_fireball_timer = 70
+
+        for i in range(len(self.random_fireballs) - 1, -1, -1):
+            fb = self.random_fireballs[i]
+            fb["x"] += fb["vx"]
+            fb["y"] += fb["vy"]
+            fb["vy"] += 0.15
+            if fb["y"] > 600 or fb["x"] < -30 or fb["x"] > 1030:
+                self.random_fireballs.pop(i)
+                continue
+            if (
+                fb["x"] < p["x"] + p["w"]
+                and fb["x"] + fb["w"] > p["x"]
+                and fb["y"] < p["y"] + p["h"]
+                and fb["y"] + fb["h"] > p["y"]
+                and p["invincible"] == 0
+            ):
+                p["hp"] -= 10
+                p["invincible"] = 90
+                self.shake = 8.0
+                self.spawn_particles(p["x"] + 15, p["y"] + 25, "#ff4500", 12, 3)
+                self.random_fireballs.pop(i)
+
+    def check_level_complete(self):
+        if (
+            self.enemies_remaining <= 0
+            and len(self.enemies) == 0
+            and self.current_level < TOTAL_LEVELS
+            and not self.level_complete
+            and not self.boss
+            and len(self.bosses) == 0
+        ):
+            level_type = self.get_level_type(self.current_level)
+            if level_type in ("small", "medium", "obstacle"):
+                self.level_complete = True
+                self.game_state = "victory"
+
+    def step_frame(self, left, right, space, up, key_f, key_r):
+        prev_shake = self.shake
+        if self.shake > 0:
+            self.shake *= 0.85
+            if self.shake < 0.3:
+                self.shake = 0.0
+
+        final_win_triggered = False
+
+        if self.game_state == "playing":
+            self.update_player(left, right, space, up, key_f)
+            self.spawn_enemy()
+            self.update_enemies()
+            final_win_triggered = self.update_bullets()
+            self.update_boss()
+            self.update_random_fireballs()
+            self.check_level_complete()
+            if self.player["hp"] <= 0:
+                self.game_state = "gameOver"
+                self.shake = 14.0
+        elif self.game_state == "bossFight":
+            self.update_player(left, right, space, up, key_f)
+            final_win_triggered = self.update_bullets()
+            self.update_boss()
+            self.update_random_fireballs()
+            if self.player["hp"] <= 0:
+                self.game_state = "gameOver"
+                self.shake = 14.0
+
+        if self.game_state in ("playing", "bossFight"):
+            self.update_particles()
+
+        consume_keys = []
+        if self.game_state == "start" and space:
+            self.start_new()
+            consume_keys.append("Space")
+        elif self.game_state == "victory" and space and not self.game_completed:
+            self.init_level(self.current_level + 1)
+            consume_keys.append("Space")
+        elif self.game_state in ("finalVictory", "gameOver") and key_r:
+            self.start_new()
+            consume_keys.append("KeyR")
+        elif self.game_state in ("playing", "bossFight") and key_r:
+            self.player["hp"] = self.player["maxHp"]
+            self.init_level(self.current_level)
+            consume_keys.append("KeyR")
+
+        snap = self.build_snapshot()
+        snap["shake"] = prev_shake
+        snap["consumeKeys"] = consume_keys
+        snap["finalWinEvent"] = final_win_triggered
+        return snap
+
+    def build_snapshot(self):
+        level_type = self.get_level_type(self.current_level)
+        mission_time = max(1, round(time.monotonic() - self.level_start_time))
+        return {
+            "gameState": self.game_state,
+            "currentLevel": self.current_level,
+            "levelType": level_type,
+            "hardMode": self.hard_mode_active(),
+            "enemiesToSpawn": self.enemies_to_spawn,
+            "enemiesSpawned": self.enemies_spawned,
+            "enemiesRemaining": self.enemies_remaining,
+            "gameCompleted": self.game_completed,
+            "totalMissionsCleared": self.total_missions_cleared,
+            "randomFireballsSpawned": self.random_fireballs_spawned,
+            "randomFireballsPerLevel": RANDOM_FIREBALLS_PER_LEVEL,
+            "killsThisLevel": self.kills_this_level,
+            "missionTime": mission_time,
+            "player": self.player,
+            "enemies": self.enemies,
+            "bullets": self.bullets,
+            "fireballs": self.fireballs,
+            "randomFireballs": self.random_fireballs,
+            "obstacles": self.obstacles,
+            "boss": self.boss,
+            "bosses": self.bosses,
+            "particles": self.particles,
+            "shake": self.shake,
+            "consumeKeys": [],
+            "finalWinEvent": False,
+        }
+
+
+game = ErenSurvivalGame()
+
+
+def py_step_frame(left, right, space, up, key_f, key_r):
+    return json.dumps(game.step_frame(bool(left), bool(right), bool(space), bool(up), bool(key_f), bool(key_r)))
+
+
+def py_start_new():
+    return json.dumps(game.start_new())
+
+
+def py_to_menu():
+    return json.dumps(game.to_menu())
+
+
+def py_next_level():
+    return json.dumps(game.next_level())
+
+
+def py_replay_or_retry():
+    return json.dumps(game.replay_or_retry())
+
+
+def py_get_state():
+    return json.dumps(game.build_snapshot())
+
+
+def py_get_records():
+    return json.dumps({
+        "totalMissionsCleared": game.total_missions_cleared,
+        "currentLevel": game.current_level,
+        "gameCompleted": game.game_completed,
+    })
+</script>
+
+<!-- Pyodide Browser Runtime -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+
+<script>
+/* =========================================================================
+   FRONTEND RENDERING, DOM, INPUT & PYTHON BRIDGE (Pyodide)
+   ========================================================================= */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const GROUND = 520;
+const keys = {};
+
+// Ambient particles (visual only)
+const ambient = [];
+for (let i = 0; i < 70; i++) ambient.push({ x: Math.random() * 1000, y: Math.random() * 600, s: Math.random() * 1.6 + .4, vy: Math.random() * .5 + .2, a: Math.random() * .5 + .2 });
+const embers = [];
+for (let i = 0; i < 40; i++) embers.push({ x: Math.random() * 1000, y: Math.random() * 600, s: Math.random() * 2 + .6, vy: -(Math.random() * .8 + .3), vx: (Math.random() - .5) * .4, life: Math.random() * 300 });
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+/* ============ PYTHON RUNTIME BRIDGE ============ */
+let pyodide = null;
+let pyReady = false;
+const pyApi = {};
+let latestState = {
+  gameState: 'start',
+  currentLevel: 1,
+  levelType: 'small',
+  hardMode: false,
+  enemiesToSpawn: 0,
+  enemiesSpawned: 0,
+  enemiesRemaining: 0,
+  gameCompleted: false,
+  totalMissionsCleared: 0,
+  randomFireballsSpawned: 0,
+  randomFireballsPerLevel: 25,
+  killsThisLevel: 0,
+  missionTime: 1,
+  player: { x: 100, y: 450, w: 30, h: 50, vx: 0, vy: 0, speed: 6, jump: -16, hp: 130, maxHp: 130, facing: 1, grounded: false, invincible: 0 },
+  enemies: [],
+  bullets: [],
+  fireballs: [],
+  randomFireballs: [],
+  obstacles: [],
+  boss: null,
+  bosses: [],
+  particles: [],
+  shake: 0,
+  consumeKeys: [],
+  finalWinEvent: false
+};
+
+const pyReadyPromise = (async () => {
+  try {
+    if (typeof loadPyodide !== 'function') {
+      throw new Error('Pyodide runtime script failed to load.');
+    }
+    pyodide = await loadPyodide();
+    const pythonSource = document.getElementById('python-game-engine').textContent;
+    pyodide.runPython(pythonSource);
+
+    const fnNames = [
+      'py_step_frame',
+      'py_start_new',
+      'py_to_menu',
+      'py_next_level',
+      'py_replay_or_retry',
+      'py_get_state',
+      'py_get_records'
+    ];
+    for (const name of fnNames) {
+      pyApi[name] = pyodide.globals.get(name);
+    }
+    pyReady = true;
+    const initial = pyCall('py_get_state');
+    if (initial) latestState = initial;
+  } catch (err) {
+    console.error('Failed to initialize Python runtime:', err);
+  }
+})();
+
+async function ensurePythonReady() {
+  if (!pyReady) {
+    await pyReadyPromise;
+  }
+}
+
+function pyCall(fnName, ...args) {
+  if (!pyReady || !pyApi[fnName]) return null;
+  const raw = pyApi[fnName](...args);
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+}
+
+/* =========================================================================
+   DRAW — Preserved original visuals
+   ========================================================================= */
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#1a0b12');
+  g.addColorStop(.5, '#3a1408');
+  g.addColorStop(1, '#5a1a08');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1000, GROUND);
+
+  const cx = 780, cy = 140, r = 48;
+  const sg = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+  sg.addColorStop(0, 'rgba(255,180,90,.95)');
+  sg.addColorStop(.5, 'rgba(255,90,40,.55)');
+  sg.addColorStop(1, 'rgba(255,90,40,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffb35a'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#100608';
+  const sky = [[0,380,80,140],[70,340,60,180],[130,360,90,160],[220,320,60,200],[280,360,70,160],[350,300,90,220],[440,340,60,180],[500,360,80,160],[580,310,70,210],[650,340,60,180],[710,360,80,160],[790,320,70,200],[860,350,60,170],[920,330,80,190]];
+  sky.forEach(b => ctx.fillRect(b[0], b[1], b[2], b[3]));
+  ctx.fillStyle = 'rgba(255,140,50,.35)';
+  for (let i = 0; i < 40; i++) {
+    const bx = Math.random() * 1000, by = 340 + Math.random() * 160;
+    ctx.fillRect(bx, by, 3, 4);
+  }
+  ctx.fillStyle = '#0a0305';
+  [[40,420,90,110],[150,400,80,130],[260,430,110,100],[420,410,90,120],[540,420,120,110],[700,405,90,125],[820,420,110,110]].forEach(b => ctx.fillRect(b[0], b[1], b[2], b[3]));
+
+  const fog = ctx.createLinearGradient(0, 380, 0, GROUND);
+  fog.addColorStop(0, 'rgba(80,20,10,0)'); fog.addColorStop(1, 'rgba(180,60,30,.35)');
+  ctx.fillStyle = fog; ctx.fillRect(0, 380, 1000, GROUND - 380);
+
+  const gg = ctx.createLinearGradient(0, GROUND, 0, 600);
+  gg.addColorStop(0, '#2a140c'); gg.addColorStop(1, '#0d0603');
+  ctx.fillStyle = gg; ctx.fillRect(0, GROUND, 1000, 80);
+  ctx.strokeStyle = 'rgba(255,120,60,.25)'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 10; i++) {
+    ctx.beginPath();
+    const x = i * 110 + 15;
+    ctx.moveTo(x, GROUND + 8); ctx.lineTo(x + 30, GROUND + 70); ctx.stroke();
+  }
+
+  ambient.forEach(p => {
+    ctx.fillStyle = `rgba(220,200,180,${p.a})`;
+    ctx.fillRect(p.x, p.y, p.s, p.s);
+    p.y += p.vy; if (p.y > 600) { p.y = -4; p.x = Math.random() * 1000; }
+  });
+  embers.forEach(p => {
+    ctx.fillStyle = 'rgba(255,140,50,.9)';
+    ctx.shadowColor = '#ff7a1a'; ctx.shadowBlur = 8;
+    ctx.fillRect(p.x, p.y, p.s, p.s);
+    ctx.shadowBlur = 0;
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.life <= 0 || p.y < -10) { p.x = Math.random() * 1000; p.y = 600 + Math.random() * 20; p.life = 200 + Math.random() * 200; }
+  });
+}
+
+function drawPlayer(player) {
+  if (player.invincible % 10 >= 5) return;
+  const x = player.x, y = player.y, w = player.w, h = player.h, f = player.facing;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(x + w / 2, GROUND - 2, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a1220';
+  ctx.beginPath();
+  ctx.moveTo(x + (f > 0 ? 4 : w - 4), y + 8);
+  ctx.lineTo(x + (f > 0 ? -8 : w + 8), y + 40);
+  ctx.lineTo(x + (f > 0 ? 6 : w - 6), y + 42);
+  ctx.closePath(); ctx.fill();
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, '#243447'); grad.addColorStop(1, '#0e1622');
+  ctx.fillStyle = grad; ctx.fillRect(x, y + 12, w, h - 12);
+  ctx.fillStyle = '#ffcc4d'; ctx.fillRect(x + w / 2 - 3, y + 20, 6, 6);
+  ctx.fillStyle = '#f2c9a0'; ctx.fillRect(x + 5, y, w - 10, 14);
+  ctx.fillStyle = '#2a1a10'; ctx.fillRect(x + 4, y - 2, w - 8, 6);
+  ctx.fillStyle = '#7fd7ff';
+  ctx.shadowColor = '#7fd7ff'; ctx.shadowBlur = 8;
+  ctx.fillRect(x + (f > 0 ? 18 : 8), y + 6, 4, 3);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(x + 3, y + h - 14, 10, 14); ctx.fillRect(x + w - 13, y + h - 14, 10, 14);
+  ctx.strokeStyle = 'rgba(255,204,77,.5)'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+}
+
+function drawEnemies(enemies) {
+  enemies.forEach(e => {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(e.x + e.w / 2, GROUND - 2, 14, 3, 0, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createLinearGradient(e.x, e.y, e.x, e.y + e.h);
+    g.addColorStop(0, '#5b1414'); g.addColorStop(1, '#2a0808');
+    ctx.fillStyle = g; ctx.fillRect(e.x, e.y + 8, e.w, e.h - 8);
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(e.x - 1, e.y, e.w + 2, 10);
+    ctx.fillStyle = '#ff3030'; ctx.shadowColor = '#ff3030'; ctx.shadowBlur = 8;
+    ctx.fillRect(e.x + 6, e.y + 4, 4, 3); ctx.fillRect(e.x + e.w - 10, e.y + 4, 4, 3);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#3a2a10'; ctx.fillRect(e.x, e.y + 22, e.w, 3);
+    ctx.restore();
+  });
+}
+
+function drawSingleBoss(bs) {
+  ctx.save();
+  const ag = ctx.createRadialGradient(bs.x + bs.w / 2, bs.y + bs.h / 2, 10, bs.x + bs.w / 2, bs.y + bs.h / 2, 120);
+  ag.addColorStop(0, 'rgba(255,60,20,.35)'); ag.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = ag; ctx.fillRect(bs.x - 50, bs.y - 50, bs.w + 100, bs.h + 100);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(bs.x + bs.w / 2, GROUND - 2, 50, 7, 0, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createLinearGradient(bs.x, bs.y, bs.x, bs.y + bs.h);
+  g.addColorStop(0, '#3a0808'); g.addColorStop(1, '#150000');
+  ctx.fillStyle = g; ctx.fillRect(bs.x, bs.y + 30, bs.w, bs.h - 30);
+  ctx.fillStyle = '#5a0a0a';
+  ctx.beginPath(); ctx.moveTo(bs.x - 6, bs.y + 40); ctx.lineTo(bs.x + 30, bs.y + 30); ctx.lineTo(bs.x + 30, bs.y + 60); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bs.x + bs.w + 6, bs.y + 40); ctx.lineTo(bs.x + bs.w - 30, bs.y + 30); ctx.lineTo(bs.x + bs.w - 30, bs.y + 60); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(bs.x + 15, bs.y, bs.w - 30, 44);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath(); ctx.moveTo(bs.x + 18, bs.y); ctx.lineTo(bs.x + 8, bs.y - 16); ctx.lineTo(bs.x + 26, bs.y + 6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bs.x + bs.w - 18, bs.y); ctx.lineTo(bs.x + bs.w - 8, bs.y - 16); ctx.lineTo(bs.x + bs.w - 26, bs.y + 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff2a2a'; ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 16;
+  ctx.fillRect(bs.x + 30, bs.y + 18, 14, 6); ctx.fillRect(bs.x + bs.w - 44, bs.y + 18, 14, 6);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffcc4d'; ctx.fillRect(bs.x + bs.w / 2 - 8, bs.y + 60, 16, 14);
+  ctx.restore();
+}
+function drawBoss(boss, bosses) {
+  if (boss) drawSingleBoss(boss);
+  bosses.forEach(bs => drawSingleBoss(bs));
+}
+
+function drawBullets(bullets) {
+  bullets.forEach(b => {
+    ctx.save();
+    const tg = ctx.createLinearGradient(b.x - 30 * (b.vx > 0 ? 1 : -1), b.y, b.x, b.y);
+    tg.addColorStop(0, 'rgba(127,215,255,0)'); tg.addColorStop(1, 'rgba(127,215,255,.9)');
+    ctx.fillStyle = tg; ctx.fillRect(b.x - 30 * (b.vx > 0 ? 1 : -1), b.y - 1, 30, b.h + 2);
+    ctx.shadowColor = '#7fd7ff'; ctx.shadowBlur = 18;
+    ctx.fillStyle = '#e9f7ff'; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  });
+}
+
+function drawFireballs(fireballs) {
+  fireballs.forEach(fb => {
+    ctx.save();
+    ctx.shadowColor = '#ff5a1a'; ctx.shadowBlur = 24;
+    const gg = ctx.createRadialGradient(fb.x + 8, fb.y + 8, 2, fb.x + 8, fb.y + 8, 12);
+    gg.addColorStop(0, '#fff2b0'); gg.addColorStop(.5, '#ff8a1a'); gg.addColorStop(1, 'rgba(255,60,20,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(fb.x + 8, fb.y + 8, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawRandomFireballs(randomFireballs) {
+  randomFireballs.forEach(fb => {
+    ctx.save();
+    ctx.shadowColor = '#ff7a1a'; ctx.shadowBlur = 28;
+    ctx.fillStyle = 'rgba(255,120,40,.35)'; ctx.fillRect(fb.x + 4, fb.y - 24, 10, 24);
+    const gg = ctx.createRadialGradient(fb.x + 9, fb.y + 9, 2, fb.x + 9, fb.y + 9, 14);
+    gg.addColorStop(0, '#fff2b0'); gg.addColorStop(.5, '#ff5a1a'); gg.addColorStop(1, 'rgba(255,60,20,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(fb.x + 9, fb.y + 9, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawObstacles(obstacles) {
+  obstacles.forEach(o => {
+    ctx.save();
+    const g = ctx.createLinearGradient(o.x, o.y, o.x, o.y + o.h);
+    g.addColorStop(0, '#4a3020'); g.addColorStop(1, '#1e120a');
+    ctx.fillStyle = g; ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
+    for (let yy = 0; yy < o.h; yy += 12) {
+      ctx.beginPath(); ctx.moveTo(o.x, o.y + yy); ctx.lineTo(o.x + o.w, o.y + yy); ctx.stroke();
+      const off = (yy / 12) % 2 === 0 ? 0 : 14;
+      for (let xx = off; xx < o.w; xx += 28) {
+        ctx.beginPath(); ctx.moveTo(o.x + xx, o.y + yy); ctx.lineTo(o.x + xx, o.y + yy + 12); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#2a1a10';
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + 8, o.y - 6); ctx.lineTo(o.x + 18, o.y); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(o.x + o.w - 20, o.y); ctx.lineTo(o.x + o.w - 10, o.y - 8); ctx.lineTo(o.x + o.w, o.y); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawParticles(particles) {
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life / 30);
+    ctx.fillRect(p.x, p.y, 3, 3);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* =========================================================================
+   UI SYNC (HTML overlay)
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+
+function syncHUD(s) {
+  const pct = Math.max(0, s.player.hp) / s.player.maxHp * 100;
+  $('hpFill').style.width = pct + '%';
+  $('hpText').textContent = Math.max(0, s.player.hp);
+  $('hpFill').classList.toggle('hp-low', pct < 25);
+
+  $('levelText').textContent = String(s.currentLevel).padStart(2, '0');
+  $('clearedText').textContent = s.totalMissionsCleared;
+
+  const isEnemyLevel = (s.levelType === 'small' || s.levelType === 'medium' || s.levelType === 'obstacle');
+  $('targetsCard').style.display = (s.gameState === 'playing' && isEnemyLevel) ? 'block' : 'none';
+  if (isEnemyLevel) {
+    $('targetsLeft').textContent = s.enemiesRemaining;
+    $('targetsTotal').textContent = s.enemiesToSpawn;
+    $('deployed').textContent = s.enemiesSpawned;
+    const p = s.enemiesToSpawn ? ((s.enemiesToSpawn - s.enemiesRemaining) / s.enemiesToSpawn) * 100 : 0;
+    $('targetsBar').style.width = p + '%';
+  }
+
+  const showFb = s.hardMode && (s.gameState === 'playing' || s.gameState === 'bossFight');
+  $('fireCard').style.display = showFb ? 'block' : 'none';
+  if (showFb) {
+    $('fbCount').textContent = s.randomFireballsSpawned;
+    $('fbBar').style.width = (s.randomFireballsSpawned / s.randomFireballsPerLevel * 100) + '%';
+  }
+
+  const showBoss = (s.gameState === 'bossFight') && (s.boss || s.bosses.length);
+  $('bossHud').classList.toggle('show', !!showBoss);
+  if (showBoss) {
+    if (s.boss) {
+      $('bossName').textContent = 'TITAN COMMANDER';
+      $('bossFill').style.width = (Math.max(0, s.boss.hp) / s.boss.maxHp * 100) + '%';
+      $('bossHp').textContent = Math.max(0, s.boss.hp); $('bossMax').textContent = s.boss.maxHp;
+    } else if (s.bosses.length) {
+      const total = s.bosses.reduce((a, b) => a + b.hp, 0);
+      const max = s.bosses.length * 700;
+      $('bossName').textContent = 'TWIN TITANS';
+      $('bossFill').style.width = (total / max * 100) + '%';
+      $('bossHp').textContent = total; $('bossMax').textContent = max;
+    }
+  }
+}
+
+let activeInfoModal = null;
+
+function showScreen(id) {
+  ['startScreen', 'victoryScreen', 'finalScreen', 'overScreen', 'infoScreen'].forEach(s => $(s).classList.toggle('show', s === id));
+}
+function hideScreens() { ['startScreen', 'victoryScreen', 'finalScreen', 'overScreen', 'infoScreen'].forEach(s => $(s).classList.remove('show')); }
+
+function fillVictory(s) {
+  $('vLevel').textContent = String(s.currentLevel).padStart(2, '0');
+  $('vHp').textContent = Math.max(0, s.player.hp);
+  $('vKills').textContent = s.killsThisLevel;
+  $('vTime').textContent = s.missionTime + 's';
+}
+function fillOver(s) {
+  $('oLevel').textContent = String(s.currentLevel).padStart(2, '0');
+  $('oKills').textContent = s.killsThisLevel;
+  $('oHp').textContent = Math.max(0, s.player.hp);
+  $('oCleared').textContent = s.totalMissionsCleared;
+}
+function fillFinal(s) { $('fCleared').textContent = s.totalMissionsCleared; }
+
+function openInfoModal(mode) {
+  activeInfoModal = mode;
+  if (mode === 'how') {
+    $('infoEyebrow').textContent = 'FIELD MANUAL';
+    $('infoTitle').textContent = 'HOW TO PLAY';
+    $('infoSubtitle').innerHTML = '<b>◄ ►</b> Move &nbsp;•&nbsp; <b>SPACE / ⭡</b> Jump &nbsp;•&nbsp; <b>F</b> Attack &nbsp;•&nbsp; <b>R</b> Restart Mission<br><br>Clear 12 missions. Bosses at 5, 6, 11, 12. From mission 7, dodging enemies + falling fireballs join the fight.';
+    $('infoStats').style.display = 'none';
+  } else if (mode === 'records') {
+    const rec = (pyReady ? pyCall('py_get_records') : null) || latestState;
+    $('infoEyebrow').textContent = 'COMBAT ARCHIVE';
+    $('infoTitle').textContent = 'RECORDS';
+    $('infoSubtitle').textContent = 'Campaign survival history and mission clearance status.';
+    $('infoCleared').textContent = rec.totalMissionsCleared;
+    $('infoLevel').textContent = String(rec.currentLevel).padStart(2, '0');
+    $('infoStats').style.display = 'grid';
+  } else if (mode === 'settings') {
+    $('infoEyebrow').textContent = 'SYSTEM CONFIG';
+    $('infoTitle').textContent = 'SETTINGS';
+    $('infoSubtitle').textContent = 'Settings coming soon. Enjoy the battle!';
+    $('infoStats').style.display = 'none';
+  }
+  showScreen('infoScreen');
+}
+
+function closeInfoModal() {
+  activeInfoModal = null;
+  showScreen('startScreen');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && activeInfoModal) {
+    closeInfoModal();
+  }
+});
+
+function launchConfetti() {
+  const c = $('confetti'); c.innerHTML = '';
+  const colors = ['#ffcc4d', '#ff7a1a', '#e02424', '#7fd7ff', '#22c55e', '#ffffff'];
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('span');
+    s.style.left = Math.random() * 100 + '%';
+    s.style.background = colors[i % colors.length];
+    s.style.animationDuration = (3 + Math.random() * 3) + 's';
+    s.style.animationDelay = (Math.random() * 2) + 's';
+    s.style.transform = `rotate(${Math.random() * 360}deg)`;
+    c.appendChild(s);
+  }
+}
+
+/* Buttons */
+$('btnStart').onclick = async () => { activeInfoModal = null; await startNew(); };
+$('btnHow').onclick = () => openInfoModal('how');
+$('btnRecords').onclick = async () => {
+  openInfoModal('records');
+  if (!pyReady) {
+    await ensurePythonReady();
+    if (activeInfoModal === 'records') openInfoModal('records');
+  }
+};
+$('btnSettings').onclick = () => openInfoModal('settings');
+$('btnCloseInfo').onclick = () => closeInfoModal();
+$('btnNext').onclick = async () => {
+  await ensurePythonReady();
+  const s = pyCall('py_next_level');
+  if (s) { latestState = s; hideScreens(); }
+};
+$('btnReplay').onclick = async () => {
+  await ensurePythonReady();
+  const s = pyCall('py_replay_or_retry');
+  if (s) { latestState = s; hideScreens(); }
+};
+$('btnMenu').onclick = () => toMenu();
+$('btnMenu2').onclick = () => toMenu();
+$('btnMenu3').onclick = () => toMenu();
+$('btnPlayAgain').onclick = async () => { await startNew(); };
+$('btnRetry').onclick = async () => {
+  await ensurePythonReady();
+  const s = pyCall('py_replay_or_retry');
+  if (s) { latestState = s; hideScreens(); }
+};
+
+async function startNew() {
+  await ensurePythonReady();
+  const s = pyCall('py_start_new');
+  if (s) {
+    latestState = s;
+    hideScreens();
+  }
+}
+
+async function toMenu() {
+  await ensurePythonReady();
+  const s = pyCall('py_to_menu');
+  if (s) {
+    latestState = s;
+    showScreen('startScreen');
+  }
+}
+
+/* =========================================================================
+   MAIN LOOP
+   ========================================================================= */
+function gameLoop() {
+  let s = latestState;
+  if (pyReady) {
+    const nextState = pyCall(
+      'py_step_frame',
+      !!keys['ArrowLeft'],
+      !!keys['ArrowRight'],
+      activeInfoModal ? false : !!keys['Space'],
+      !!keys['ArrowUp'],
+      !!keys['KeyF'],
+      !!keys['KeyR']
+    );
+    if (nextState) {
+      s = nextState;
+      latestState = nextState;
+      if (s.consumeKeys && s.consumeKeys.length) {
+        for (const k of s.consumeKeys) keys[k] = false;
+      }
+      if (s.finalWinEvent) {
+        launchConfetti();
+      }
+    }
+  }
+
+  ctx.save();
+  if (s.shake > 0) {
+    ctx.translate((Math.random() - .5) * s.shake, (Math.random() - .5) * s.shake);
+  }
+
+  drawBackground();
+
+  if (s.gameState === 'playing') {
+    drawObstacles(s.obstacles);
+    drawPlayer(s.player);
+    drawEnemies(s.enemies);
+    if (s.boss) drawBoss(s.boss, s.bosses);
+    drawBullets(s.bullets);
+    drawFireballs(s.fireballs);
+    drawRandomFireballs(s.randomFireballs);
+    drawParticles(s.particles);
+  } else if (s.gameState === 'bossFight') {
+    drawObstacles(s.obstacles);
+    drawPlayer(s.player);
+    drawBoss(s.boss, s.bosses);
+    drawBullets(s.bullets);
+    drawFireballs(s.fireballs);
+    drawRandomFireballs(s.randomFireballs);
+    drawParticles(s.particles);
+  } else {
+    drawObstacles(s.obstacles);
+    drawPlayer(s.player);
+    drawEnemies(s.enemies);
+    drawBoss(s.boss, s.bosses);
+    drawBullets(s.bullets);
+    drawFireballs(s.fireballs);
+    drawRandomFireballs(s.randomFireballs);
+    drawParticles(s.particles);
+  }
+
+  ctx.restore();
+
+  syncHUD(s);
+
+  if (s.gameState === 'victory' && !s.gameCompleted) { fillVictory(s); showScreen('victoryScreen'); }
+  else if (s.gameState === 'finalVictory') { fillFinal(s); showScreen('finalScreen'); }
+  else if (s.gameState === 'gameOver') { fillOver(s); showScreen('overScreen'); }
+  else if (s.gameState === 'start') {
+    if (activeInfoModal) showScreen('infoScreen');
+    else showScreen('startScreen');
+  }
+  else { hideScreens(); }
+
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+</script>
+</body>
+</html>

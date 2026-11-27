@@ -1,0 +1,2775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080b16">
+<title>NEON OVERDRIVE — Number Arcade</title>
+
+<style>
+:root {
+  --bg: #080b16;
+  --panel: rgba(18, 24, 46, .88);
+  --panel2: #131b32;
+  --text: #f1f5ff;
+  --muted: #9ba9c9;
+  --accent: #42e8ff;
+  --accent2: #9370ff;
+  --good: #5cffb1;
+  --bad: #ff6488;
+  --border: rgba(115, 151, 255, .20);
+  --radius: 20px;
+  --glow: 0 0 28px rgba(66,232,255,.12);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(62,75,180,.19), transparent 40%),
+    radial-gradient(ellipse at 90% 30%, rgba(104,43,173,.13), transparent 36%),
+    var(--bg);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: .14;
+  background-image:
+    linear-gradient(rgba(90,140,255,.10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90,140,255,.10) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+
+button, input, select { font: inherit; }
+
+button {
+  cursor: pointer;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 15px;
+  background: rgba(28,37,68,.9);
+  transition: transform .18s, border-color .18s, background .18s;
+}
+
+button:hover {
+  border-color: var(--accent);
+  background: rgba(44,60,105,.95);
+}
+
+button:active { transform: scale(.97); }
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+.primary {
+  background: linear-gradient(110deg, #168fb6, #6554d9);
+  border-color: transparent;
+  font-weight: 800;
+}
+
+.primary:hover {
+  background: linear-gradient(110deg, #20b9dc, #8068ff);
+}
+
+.danger { color: #ff91a9; }
+.good { color: var(--good); }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+.app {
+  width: min(1160px, 100%);
+  padding: 20px;
+  margin: auto;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 7px 0 22px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #42e8ff, #8c5cff);
+  color: #07101e;
+  font-size: 24px;
+  font-weight: 1000;
+  box-shadow: 0 0 28px rgba(66,232,255,.22);
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: 2px;
+}
+
+.brand small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin-top: 4px;
+}
+
+.top-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  padding: 9px 12px;
+  background: rgba(22,29,53,.85);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.hero { padding: 22px 0 26px; }
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.hero h2 {
+  font-size: clamp(30px, 6vw, 58px);
+  line-height: 1.04;
+  letter-spacing: -2px;
+  margin: 13px 0;
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, #42e8ff, #a78bfa 60%, #f0a3ff);
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.hero p {
+  color: var(--muted);
+  max-width: 550px;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, .85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.panel {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 21px;
+  box-shadow: var(--glow);
+  backdrop-filter: blur(16px);
+  min-width: 0;
+}
+
+.panel + .panel { margin-top: 16px; }
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.panel-title h3 { margin: 0; font-size: 15px; }
+
+.section-label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.control-row {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.field { flex: 1; min-width: 110px; }
+
+.field label {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 7px;
+}
+
+select, input[type="number"], input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: #0c1327;
+  border-radius: 11px;
+  padding: 12px;
+}
+
+select option { background: #0c1327; }
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 16px 0;
+}
+
+.mode {
+  text-align: left;
+  padding: 13px 10px;
+  min-height: 96px;
+  background: rgba(17,24,46,.8);
+}
+
+.mode .icon { font-size: 22px; display: block; margin-bottom: 8px; }
+.mode strong { font-size: 12px; display: block; }
+.mode small { font-size: 10px; color: var(--muted); line-height: 1.5; display: block; margin-top: 5px; }
+
+.mode.active {
+  border-color: var(--accent);
+  background: rgba(27,89,112,.25);
+  box-shadow: inset 0 0 20px rgba(66,232,255,.06);
+}
+
+.game-card {
+  margin-top: 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(66,232,255,.24);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(66,232,255,.09), transparent 70%),
+    rgba(7,13,29,.75);
+  padding: 22px;
+  text-align: center;
+}
+
+.game-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.number-display {
+  font-size: clamp(42px, 9vw, 72px);
+  font-weight: 950;
+  letter-spacing: 3px;
+  line-height: 1.25;
+  margin: 20px 0 4px;
+  color: var(--accent);
+  text-shadow: 0 0 30px rgba(66,232,255,.19);
+  overflow-wrap: anywhere;
+}
+
+.number-display.pulse { animation: reveal .4s ease; }
+
+@keyframes reveal {
+  0% { opacity: .35; transform: translateY(8px) scale(.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.feedback {
+  min-height: 25px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 7px 0 18px;
+}
+
+.guess-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 9px;
+  max-width: 440px;
+  margin: auto;
+}
+
+.guess-row input {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.game-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.progress-track {
+  height: 6px;
+  background: #1a2441;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 15px 0;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transition: width .35s ease;
+}
+
+.range-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 28px;
+}
+
+.history-chip {
+  border: 1px solid var(--border);
+  background: rgba(25,35,62,.8);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.history-chip.high { color: #ff9aaf; }
+.history-chip.low { color: #8bdcff; }
+.history-chip.correct { color: var(--good); border-color: var(--good); }
+
+.side-stack { display: flex; flex-direction: column; gap: 16px; }
+
+.xp-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+.stat {
+  padding: 13px;
+  background: rgba(25,34,61,.7);
+  border: 1px solid rgba(130,153,218,.10);
+  border-radius: 12px;
+}
+
+.stat strong { display: block; font-size: 22px; margin-bottom: 4px; }
+.stat span { color: var(--muted); font-size: 10px; }
+
+.list { display: grid; gap: 9px; }
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px;
+  border-radius: 12px;
+  background: rgba(25,34,61,.65);
+  border: 1px solid rgba(130,153,218,.10);
+}
+
+.list-item .item-icon { font-size: 22px; }
+.list-item .item-content { flex: 1; min-width: 0; }
+.list-item strong { display: block; font-size: 12px; }
+.list-item small { color: var(--muted); font-size: 10px; line-height: 1.5; display: block; margin-top: 3px; }
+.list-item button { font-size: 11px; padding: 8px; }
+
+.nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+
+.nav button { flex: 1; min-width: 85px; font-size: 12px; }
+
+.screen { animation: screenIn .25s ease; }
+
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.screen-heading {
+  font-size: clamp(24px, 4vw, 34px);
+  margin: 0 0 8px;
+}
+
+.screen-description { color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+.big-result { font-size: 48px; font-weight: 950; margin: 16px 0; }
+
+.achievement.unlocked {
+  border-color: rgba(92,255,177,.4);
+  background: rgba(32,100,75,.18);
+}
+
+.achievement .item-icon { filter: grayscale(1); opacity: .45; }
+.achievement.unlocked .item-icon { filter: none; opacity: 1; }
+
+.shop-item { align-items: flex-start; }
+.shop-item button { flex-shrink: 0; }
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-row:last-child { border-bottom: 0; }
+.settings-row strong { display: block; font-size: 13px; }
+.settings-row small { color: var(--muted); font-size: 11px; display: block; margin-top: 4px; }
+
+.switch {
+  width: 46px;
+  height: 26px;
+  border-radius: 20px;
+  padding: 3px;
+  background: #303a54;
+  flex-shrink: 0;
+}
+
+.switch span {
+  width: 20px;
+  height: 20px;
+  display: block;
+  border-radius: 50%;
+  background: white;
+  transition: transform .2s;
+}
+
+.switch.on { background: #237c98; }
+.switch.on span { transform: translateX(20px); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2,5,15,.82);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 20;
+  backdrop-filter: blur(8px);
+}
+
+.modal {
+  width: min(430px,100%);
+  background: #10182e;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 20px 80px #0008;
+  animation: screenIn .2s ease;
+}
+
+.modal h2 { margin-top: 0; }
+.modal p { color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+.toast {
+  position: fixed;
+  z-index: 40;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 30px);
+  padding: 13px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 13px;
+  background: #111c35;
+  box-shadow: 0 8px 35px #0007;
+  font-size: 13px;
+  text-align: center;
+  animation: screenIn .2s ease;
+}
+
+.confetti {
+  position: fixed;
+  z-index: 30;
+  top: -12px;
+  width: 8px;
+  height: 12px;
+  pointer-events: none;
+  animation: fall 1.8s linear forwards;
+}
+
+@keyframes fall {
+  to { transform: translateY(110vh) rotate(700deg); opacity: 0; }
+}
+
+.shake { animation: shake .25s ease; }
+
+@keyframes shake {
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+footer {
+  text-align: center;
+  color: #7885a5;
+  font-size: 11px;
+  padding: 28px 0 10px;
+}
+
+body[data-theme="purple"] { --accent: #c49aff; --accent2: #824dff; }
+body[data-theme="ice"] { --accent: #b4f5ff; --accent2: #3c8bff; }
+body[data-theme="emerald"] { --accent: #5cffb1; --accent2: #16a085; }
+body[data-theme="sunset"] { --accent: #ffb86c; --accent2: #ff5b91; }
+
+body[data-effects="low"] .confetti { display: none; }
+body[data-effects="low"] * { box-shadow: none !important; }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; }
+  .side-stack { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .side-stack > :last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 480px) {
+  .app { padding: 12px; }
+  .panel { padding: 15px; border-radius: 16px; }
+  .hero { padding-top: 12px; }
+  .hero h2 { letter-spacing: -1.4px; }
+  .mode-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .side-stack { display: flex; }
+  .topbar { align-items: flex-start; }
+  .brand h1 { font-size: 14px; }
+  .top-stats { width: 100%; }
+  .pill { flex: 1; text-align: center; }
+  .game-card { padding: 16px 11px; }
+  .guess-row { grid-template-columns: 1fr; }
+  .guess-row button { width: 100%; }
+  .nav button { min-width: 70px; }
+}
+
+@media (max-width: 340px) {
+  .app { padding: 9px; }
+  .mode-grid { gap: 6px; }
+  .mode { padding: 10px 7px; }
+  .brand small { letter-spacing: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">N</div>
+      <div>
+        <h1>NEON OVERDRIVE</h1>
+        <small>NUMBER ARCADE · SYSTEM ONLINE</small>
+      </div>
+    </div>
+
+    <div class="top-stats">
+      <div class="pill">◈ <span id="headerCoins">0</span> COINS</div>
+      <div class="pill">LVL <span id="headerLevel">1</span></div>
+      <button id="soundButton" aria-label="Toggle sound">🔇 Sound</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">◆ Think fast. Guess smart.</div>
+    <h2>Enter the <span class="gradient-text">Numberverse.</span></h2>
+    <p>One secret number. Infinite possibilities. Choose your challenge, sharpen your logic, and build your arcade legacy.</p>
+  </section>
+
+  <nav class="nav" aria-label="Main navigation">
+    <button data-screen="home" class="primary">⌂ Play</button>
+    <button data-screen="daily">◷ Daily</button>
+    <button data-screen="stats">▤ Statistics</button>
+    <button data-screen="achievements">✦ Achievements</button>
+    <button data-screen="shop">◇ Shop</button>
+    <button data-screen="settings">⚙ Settings</button>
+  </nav>
+
+  <main>
+    <section id="screen-home" class="screen">
+      <div class="layout">
+        <div>
+          <div class="panel">
+            <div class="panel-title">
+              <h3>🎮 Configure your run</h3>
+              <span class="section-label">01 / SELECT</span>
+            </div>
+
+            <div class="control-row">
+              <div class="field">
+                <label for="difficulty">DIFFICULTY</label>
+                <select id="difficulty">
+                  <option value="easy">Easy · 1–50</option>
+                  <option value="normal" selected>Normal · 1–100</option>
+                  <option value="hard">Hard · 1–500</option>
+                  <option value="expert">Expert · 1–1,000</option>
+                  <option value="nightmare">Nightmare · 1–10,000</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="timeLimit">TIME ATTACK</label>
+                <select id="timeLimit">
+                  <option value="15">15 seconds</option>
+                  <option value="30" selected>30 seconds</option>
+                  <option value="60">60 seconds</option>
+                  <option value="90">90 seconds</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="section-label" style="margin-top:20px">CHOOSE GAME MODE</div>
+            <div class="mode-grid" id="modeGrid">
+              <button class="mode active" data-mode="classic">
+                <span class="icon">🎯</span><strong>Classic</strong><small>Unlimited guesses</small>
+              </button>
+              <button class="mode" data-mode="time">
+                <span class="icon">⚡</span><strong>Time Attack</strong><small>Beat the clock</small>
+              </button>
+              <button class="mode" data-mode="limited">
+                <span class="icon">💎</span><strong>Limited</strong><small>Few guesses</small>
+              </button>
+              <button class="mode" data-mode="survival">
+                <span class="icon">🔥</span><strong>Survival</strong><small>Keep the streak</small>
+              </button>
+              <button class="mode" data-mode="daily">
+                <span class="icon">🌐</span><strong>Daily Challenge</strong><small>One daily reward</small>
+              </button>
+              <button class="mode" data-mode="duel">
+                <span class="icon">👥</span><strong>Two Player</strong><small>Pass & play</small>
+              </button>
+            </div>
+
+            <p id="modeDescription" class="screen-description">Classic mode: find the secret number with unlimited guesses.</p>
+
+            <div class="control-row" style="margin-top:14px">
+              <button id="startButton" class="primary" style="flex:2">▶ START GAME</button>
+              <button id="restartButton" style="flex:1">↻ New Round</button>
+            </div>
+
+            <div id="duelSetup" class="hidden" style="margin-top:16px">
+              <div class="section-label">PASS-AND-PLAY SETUP</div>
+              <p class="screen-description">Player 1 enters a secret number. Player 2 must look away while the secret is entered. The number is hidden after setup.</p>
+              <div class="field">
+                <label for="duelSecret">PLAYER 1 SECRET NUMBER</label>
+                <input id="duelSecret" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter secret number">
+              </div>
+            </div>
+          </div>
+
+          <div class="game-card" id="gameCard">
+            <div class="game-status">
+              <span id="roundLabel">ROUND READY</span>
+              <span id="timerLabel">⏱ --</span>
+              <span id="attemptLabel">GUESSES: 0</span>
+            </div>
+
+            <div class="number-display" id="numberDisplay">?</div>
+            <div class="feedback" id="feedback" aria-live="polite">Choose a mode and press START GAME.</div>
+
+            <div class="guess-row">
+              <input id="guessInput" type="number" inputmode="numeric" min="1" max="100" placeholder="Enter your guess" aria-label="Your number guess" disabled>
+              <button id="guessButton" class="primary" disabled>GUESS ↗</button>
+            </div>
+
+            <div class="game-actions">
+              <button id="hintButton" disabled>✦ Get Hint</button>
+              <button id="pauseButton" disabled>Ⅱ Pause</button>
+              <button id="giveUpButton" disabled class="danger">Give Up</button>
+            </div>
+
+            <div class="progress-track"><div id="rangeProgress" class="progress-bar"></div></div>
+            <div class="range-labels"><span id="rangeMin">MIN: 1</span><span id="rangeMax">MAX: 100</span></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">
+              <h3>◈ Guess timeline</h3>
+              <span class="section-label" id="historyCount">0 GUESSES</span>
+            </div>
+            <div class="history" id="history">
+              <span class="muted" style="font-size:12px">Your guesses will appear here.</span>
+            </div>
+          </div>
+
+          <div id="resultPanel" class="panel hidden">
+            <div class="panel-title"><h3 id="resultTitle">ROUND COMPLETE</h3></div>
+            <div class="big-result" id="resultIcon">🏆</div>
+            <h3 id="resultHeadline">Well played!</h3>
+            <p id="resultText" class="screen-description"></p>
+            <div class="stat-grid" id="resultStats"></div>
+            <button id="playAgainButton" class="primary" style="width:100%;margin-top:16px">PLAY AGAIN ↗</button>
+          </div>
+        </div>
+
+        <aside class="side-stack">
+          <div class="panel">
+            <div class="panel-title"><h3>⚡ Player progression</h3></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <div>
+                <div class="section-label">PLAYER LEVEL</div>
+                <div style="font-size:30px;font-weight:900" id="playerLevel">01</div>
+              </div>
+              <div style="text-align:right">
+                <div class="section-label">TOTAL XP</div>
+                <strong id="playerXP">0 XP</strong>
+              </div>
+            </div>
+            <div class="xp-line"><span id="xpCurrent">0 XP</span><span id="xpTarget">100 XP</span></div>
+            <div class="progress-track"><div id="xpBar" class="progress-bar"></div></div>
+            <p class="screen-description" id="playerTitle">Rookie · Your journey starts now.</p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><h3>📊 Career stats</h3></div>
+            <div class="stat-grid">
+              <div class="stat"><strong id="statPlayed">0</strong><span>ROUNDS PLAYED</span></div>
+              <div class="stat"><strong id="statWins">0</strong><span>VICTORIES</span></div>
+              <div class="stat"><strong id="statWinRate">0%</strong><span>WIN RATE</span></div>
+              <div class="stat"><strong id="statStreak">0</strong><span>CURRENT STREAK</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><h3>🏅 Recent achievements</h3><button data-screen="achievements">View all</button></div>
+            <div id="recentAchievements" class="list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><h3>💡 Pro tip</h3></div>
+            <p class="screen-description" id="tipText">Use binary-search thinking: guess near the middle of the remaining range, then eliminate half the possibilities.</p>
+            <button id="tipButton" style="width:100%">↻ Another tip</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="screen-daily" class="screen hidden">
+      <div class="panel">
+        <div class="eyebrow">ONE CHALLENGE · EVERY DAY</div>
+        <h2 class="screen-heading">🌐 Daily Challenge</h2>
+        <p class="screen-description">A deterministic number is generated for each UTC calendar date. Today's challenge stays the same across sessions. Earn the daily reward by solving it.</p>
+        <div class="stat-grid" style="margin:20px 0">
+          <div class="stat"><strong id="dailyDate">—</strong><span>UTC DATE</span></div>
+          <div class="stat"><strong id="dailyStatus">READY</strong><span>YOUR STATUS</span></div>
+          <div class="stat"><strong>1–100</strong><span>NUMBER RANGE</span></div>
+          <div class="stat"><strong>+100 XP</strong><span>WIN REWARD</span></div>
+        </div>
+        <p id="dailyInfo" class="screen-description">Solve the daily challenge to claim your reward.</p>
+        <button id="dailyStart" class="primary">START TODAY'S CHALLENGE ↗</button>
+      </div>
+    </section>
+
+    <section id="screen-stats" class="screen hidden">
+      <div class="panel">
+        <h2 class="screen-heading">📊 Statistics</h2>
+        <p class="screen-description">Your local career record. Statistics are saved on this device only and are not verified by an online server.</p>
+        <div class="stat-grid" style="margin:20px 0">
+          <div class="stat"><strong id="detailPlayed">0</strong><span>TOTAL ROUNDS</span></div>
+          <div class="stat"><strong id="detailWins">0</strong><span>TOTAL WINS</span></div>
+          <div class="stat"><strong id="detailRate">0%</strong><span>WIN RATE</span></div>
+          <div class="stat"><strong id="detailAvg">—</strong><span>AVG GUESSES PER WIN</span></div>
+          <div class="stat"><strong id="detailBest">—</strong><span>BEST GUESS COUNT</span></div>
+          <div class="stat"><strong id="detailLongest">0</strong><span>LONGEST STREAK</span></div>
+          <div class="stat"><strong id="detailCoins">0</strong><span>COINS EARNED</span></div>
+          <div class="stat"><strong id="detailXP">0</strong><span>TOTAL XP EARNED</span></div>
+        </div>
+        <h3>Mode records</h3>
+        <div id="modeRecords" class="list"></div>
+      </div>
+    </section>
+
+    <section id="screen-achievements" class="screen hidden">
+      <div class="panel">
+        <h2 class="screen-heading">✦ Achievements</h2>
+        <p class="screen-description">Complete milestones to unlock badges and earn bonus coins. Each achievement can reward you only once.</p>
+        <div class="progress-track"><div id="achievementBar" class="progress-bar"></div></div>
+        <p id="achievementSummary" class="screen-description"></p>
+        <div id="achievementList" class="list"></div>
+      </div>
+    </section>
+
+    <section id="screen-shop" class="screen hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <div><h2 class="screen-heading">◇ Cosmetic Lab</h2><p class="screen-description">Customize your arcade using virtual coins. No real-money purchases.</p></div>
+          <div class="pill">◈ <span id="shopCoins">0</span></div>
+        </div>
+        <div id="shopList" class="list"></div>
+      </div>
+    </section>
+
+    <section id="screen-settings" class="screen hidden">
+      <div class="panel">
+        <h2 class="screen-heading">⚙ Settings</h2>
+        <p class="screen-description">Make the game comfortable for your device and preferences.</p>
+
+        <div class="settings-row">
+          <div><strong>Sound effects</strong><small>Optional locally generated sounds.</small></div>
+          <button id="settingSound" class="switch" role="switch" aria-checked="false" aria-label="Sound effects"><span></span></button>
+        </div>
+        <div class="settings-row">
+          <div><strong>Reduced motion</strong><small>Minimize animations and transitions.</small></div>
+          <button id="settingMotion" class="switch" role="switch" aria-checked="false" aria-label="Reduced motion"><span></span></button>
+        </div>
+        <div class="settings-row">
+          <div><strong>Visual effects</strong><small>Toggle celebratory visual effects.</small></div>
+          <button id="settingEffects" class="switch" role="switch" aria-checked="true" aria-label="Visual effects"><span></span></button>
+        </div>
+        <div class="settings-row">
+          <div><strong>Confirm restart</strong><small>Ask before replacing an active round.</small></div>
+          <button id="settingConfirm" class="switch on" role="switch" aria-checked="true" aria-label="Confirm restart"><span></span></button>
+        </div>
+        <div class="settings-row">
+          <div><strong>Optional hints</strong><small>Allow hints during eligible rounds.</small></div>
+          <button id="settingHints" class="switch on" role="switch" aria-checked="true" aria-label="Optional hints"><span></span></button>
+        </div>
+
+        <div class="settings-row">
+          <div><strong>Active theme</strong><small>Change your neon palette.</small></div>
+          <select id="settingsTheme" style="width:145px">
+            <option value="cyan">Cyber Cyan</option>
+            <option value="purple">Cyber Purple</option>
+            <option value="ice">Ice Blue</option>
+            <option value="emerald">Emerald</option>
+            <option value="sunset">Sunset</option>
+          </select>
+        </div>
+
+        <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap">
+          <button id="exportButton">⇩ Export save</button>
+          <button id="importButton">⇧ Import save</button>
+          <button id="resetDataButton" class="danger">Reset all progress</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+        <p class="screen-description" style="margin-top:14px">Progress is stored locally in this browser. Export a backup before clearing browser data.</p>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen hidden">
+      <div class="panel" style="text-align:center;padding:42px 20px">
+        <div class="big-result">Ⅱ</div>
+        <h2 class="screen-heading">Game paused</h2>
+        <p class="screen-description">Take your time. Your active round is waiting.</p>
+        <button id="resumeButton" class="primary">▶ RESUME</button>
+        <button id="pauseRestartButton">↻ Restart round</button>
+        <button id="pauseMenuButton">⌂ Main menu</button>
+      </div>
+    </section>
+
+    <section id="screen-result" class="screen hidden">
+      <div class="panel" style="text-align:center">
+        <div class="big-result" id="fullResultIcon">🏆</div>
+        <h2 class="screen-heading" id="fullResultTitle">Round complete</h2>
+        <p id="fullResultText" class="screen-description"></p>
+        <div class="stat-grid" id="fullResultStats" style="text-align:left;margin:20px 0"></div>
+        <button id="resultPlayAgain" class="primary">▶ PLAY AGAIN</button>
+        <button data-screen="home">⌂ MAIN MENU</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>NEON OVERDRIVE · BUILT FOR CURIOUS MINDS · PLAY SMART</footer>
+</div>
+
+<div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h2 id="modalTitle">Confirm action</h2>
+    <p id="modalText"></p>
+    <div class="modal-actions">
+      <button id="modalCancel">Cancel</button>
+      <button id="modalConfirm" class="primary">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+
+<script id="python-game-engine" type="text/python">
+import json
+import math
+import re
+import secrets
+
+DIFFICULTIES = {
+    "easy": {"min": 1, "max": 50, "name": "Easy"},
+    "normal": {"min": 1, "max": 100, "name": "Normal"},
+    "hard": {"min": 1, "max": 500, "name": "Hard"},
+    "expert": {"min": 1, "max": 1000, "name": "Expert"},
+    "nightmare": {"min": 1, "max": 10000, "name": "Nightmare"},
+}
+
+MODES = {
+    "classic": "Classic mode: find the secret number with unlimited guesses.",
+    "time": "Time Attack: find the secret number before the countdown reaches zero.",
+    "limited": "Limited Challenge: solve the number before your guesses run out.",
+    "survival": "Survival: win consecutive rounds as the number range grows.",
+    "daily": "Daily Challenge: solve today's shared UTC-date challenge for a once-per-day reward.",
+    "duel": "Two Player: Player 1 sets a secret number and Player 2 guesses.",
+}
+
+SHOP = [
+    {"id": "cyan", "name": "Cyber Cyan", "icon": "🌌", "price": 0, "type": "theme", "desc": "The original neon arcade palette."},
+    {"id": "purple", "name": "Cyber Purple", "icon": "🔮", "price": 100, "type": "theme", "desc": "A violet cyberpunk atmosphere."},
+    {"id": "ice", "name": "Ice Blue", "icon": "❄️", "price": 150, "type": "theme", "desc": "Cool, bright arctic neon."},
+    {"id": "emerald", "name": "Emerald", "icon": "🌿", "price": 200, "type": "theme", "desc": "A vivid green futuristic palette."},
+    {"id": "sunset", "name": "Sunset", "icon": "🌅", "price": 250, "type": "theme", "desc": "Warm orange and pink accents."},
+    {"id": "particles", "name": "Victory Particles", "icon": "🎆", "price": 120, "type": "effect", "desc": "Unlock the victory confetti effect."},
+    {"id": "title_pro", "name": "Pro Thinker Title", "icon": "🧠", "price": 180, "type": "title", "desc": "Display your Pro Thinker title."},
+    {"id": "title_legend", "name": "Number Legend Title", "icon": "👑", "price": 400, "type": "title", "desc": "A title reserved for dedicated players."},
+]
+
+ACHIEVEMENTS = [
+    {"id": "first", "name": "First Victory", "desc": "Win your first round.", "icon": "🏆", "reward": 30},
+    {"id": "wins10", "name": "Getting Serious", "desc": "Win 10 rounds.", "icon": "🎯", "reward": 60},
+    {"id": "wins50", "name": "Number Master", "desc": "Win 50 rounds.", "icon": "💎", "reward": 150},
+    {"id": "perfect", "name": "Perfect Guess", "desc": "Win on your first guess.", "icon": "✨", "reward": 75},
+    {"id": "nohint", "name": "Independent Mind", "desc": "Win without using a hint.", "icon": "🧠", "reward": 45},
+    {"id": "daily", "name": "Daily Regular", "desc": "Complete a daily challenge.", "icon": "🌐", "reward": 60},
+    {"id": "level10", "name": "Rising Star", "desc": "Reach level 10.", "icon": "🚀", "reward": 120},
+    {"id": "streak5", "name": "On Fire", "desc": "Win five rounds in a row.", "icon": "🔥", "reward": 100},
+    {"id": "allDiff", "name": "Full Spectrum", "desc": "Win on all five difficulties.", "icon": "🌈", "reward": 120},
+    {"id": "survival5", "name": "Survivor", "desc": "Win five Survival rounds in a row.", "icon": "🛡️", "reward": 100},
+    {"id": "games25", "name": "Dedicated Player", "desc": "Play 25 rounds.", "icon": "🎮", "reward": 80},
+]
+
+TIPS = [
+    "Guess near the middle of the remaining interval to eliminate as many possibilities as possible.",
+    "After a higher/lower hint, never waste a guess outside the remaining valid interval.",
+    "Duplicate guesses do not consume attempts. Try a new number instead.",
+    "In Time Attack, prioritize smart middle guesses over random guessing.",
+    "Use hints when the remaining range is large, but remember that hints count as hint usage.",
+    "In Limited mode, every guess matters. Divide the possible range efficiently.",
+    "You earn XP for winning. Efficient victories can earn larger rewards.",
+]
+
+VALID_SCREENS = ("home", "daily", "stats", "achievements", "shop", "settings", "pause", "result")
+NUMERIC_SAVE_KEYS = (
+    "xp", "coins", "level", "played", "wins", "totalGuesses",
+    "currentStreak", "longestStreak", "perfect", "noHintWins", "dailyWins",
+    "totalCoinsEarned", "totalXPEarned", "survivalStreak", "bestSurvival",
+)
+MODE_ICONS = {"classic": "🎯", "time": "⚡", "limited": "💎", "survival": "🔥", "daily": "🌐", "duel": "👥"}
+MAX_SAFE_INTEGER = 9007199254740991
+
+
+def js_round(x: float) -> int:
+    return math.floor(x + 0.5)
+
+
+def is_finite_number(val) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
+def default_save() -> dict:
+    return {
+        "version": 1,
+        "xp": 0,
+        "coins": 0,
+        "level": 1,
+        "played": 0,
+        "wins": 0,
+        "totalGuesses": 0,
+        "currentStreak": 0,
+        "longestStreak": 0,
+        "perfect": 0,
+        "noHintWins": 0,
+        "dailyWins": 0,
+        "totalCoinsEarned": 0,
+        "totalXPEarned": 0,
+        "bestGuesses": None,
+        "survivalStreak": 0,
+        "bestSurvival": 0,
+        "difficultiesWon": [],
+        "achievements": [],
+        "owned": ["cyan"],
+        "equippedTheme": "cyan",
+        "equippedTitle": "Rookie",
+        "dailyClaimed": [],
+        "dailyLog": {},
+        "modeRecords": {},
+        "settings": {
+            "sound": False,
+            "reducedMotion": False,
+            "effects": True,
+            "confirmRestart": True,
+            "hints": True,
+        },
+        "loginDate": "",
+    }
+
+
+def normalize_save(parsed) -> dict:
+    if not isinstance(parsed, dict) or parsed.get("version") != 1 or isinstance(parsed.get("version"), bool):
+        return default_save()
+    d = default_save()
+    out = dict(d)
+    out.update(parsed)
+
+    raw_settings = parsed.get("settings")
+    merged_settings = dict(d["settings"])
+    if isinstance(raw_settings, dict):
+        merged_settings.update(raw_settings)
+    out["settings"] = merged_settings
+
+    out["achievements"] = out["achievements"] if isinstance(out.get("achievements"), list) else []
+    out["owned"] = out["owned"] if isinstance(out.get("owned"), list) else ["cyan"]
+    out["dailyClaimed"] = out["dailyClaimed"] if isinstance(out.get("dailyClaimed"), list) else []
+    out["dailyLog"] = out["dailyLog"] if isinstance(out.get("dailyLog"), dict) else {}
+    out["modeRecords"] = out["modeRecords"] if isinstance(out.get("modeRecords"), dict) else {}
+    out["difficultiesWon"] = out["difficultiesWon"] if isinstance(out.get("difficultiesWon"), list) else []
+
+    for k in NUMERIC_SAVE_KEYS:
+        v = out.get(k)
+        if not is_finite_number(v) or v < 0:
+            out[k] = d[k]
+        else:
+            out[k] = math.floor(v)
+
+    bg = out.get("bestGuesses")
+    if bg is not None and (not is_finite_number(bg) or bg < 1):
+        out["bestGuesses"] = None
+
+    valid_theme = any(
+        item["id"] == out.get("equippedTheme") and item["type"] == "theme" and item["id"] in out["owned"]
+        for item in SHOP
+    )
+    if not valid_theme:
+        out["equippedTheme"] = "cyan"
+
+    if out.get("equippedTitle") not in ("Rookie", "Pro Thinker", "Number Legend"):
+        out["equippedTitle"] = "Rookie"
+
+    return out
+
+
+def hash_string(s: str) -> int:
+    h = 2166136261
+    for ch in s:
+        h = (h ^ ord(ch)) & 0xFFFFFFFF
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h & 0xFFFFFFFF
+
+
+def daily_secret(date_str: str) -> int:
+    x = hash_string("NEON-OVERDRIVE-DAILY-" + date_str)
+    if x == 0:
+        x = 1
+    x = (x ^ ((x << 13) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    x = (x ^ ((x >> 17) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    x = (x ^ ((x << 5) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return (x & 0xFFFFFFFF) % 100 + 1
+
+
+def random_int(min_val: int, max_val: int) -> int:
+    span = max_val - min_val + 1
+    if span <= 1:
+        return min_val
+    return min_val + secrets.randbelow(span)
+
+
+def player_level(xp: int) -> int:
+    return math.floor(xp / 100) + 1
+
+
+def achievement_unlocked_check(ach_id: str, s: dict) -> bool:
+    if ach_id == "first":
+        return s["wins"] >= 1
+    if ach_id == "wins10":
+        return s["wins"] >= 10
+    if ach_id == "wins50":
+        return s["wins"] >= 50
+    if ach_id == "perfect":
+        return s["perfect"] >= 1
+    if ach_id == "nohint":
+        return s["noHintWins"] >= 1
+    if ach_id == "daily":
+        return s["dailyWins"] >= 1
+    if ach_id == "level10":
+        return s["level"] >= 10
+    if ach_id == "streak5":
+        return s["longestStreak"] >= 5
+    if ach_id == "allDiff":
+        return all(k in s["difficultiesWon"] for k in DIFFICULTIES.keys())
+    if ach_id == "survival5":
+        return s["bestSurvival"] >= 5
+    if ach_id == "games25":
+        return s["played"] >= 25
+    return False
+
+
+class NeonOverdriveEngine:
+    def __init__(self):
+        self.storage_available = True
+        self.save = default_save()
+        self.mode = "classic"
+        self.difficulty = "normal"
+        self.round = None
+        self.current_screen = "home"
+        self.tip_text = "Use binary-search thinking: guess near the middle of the remaining range, then eliminate half the possibilities."
+        self.last_result = None
+        self.feedback_text = "Choose a mode and press START GAME."
+        self.number_display = "?"
+
+    def _new_effects(self) -> dict:
+        return {
+            "persist": False,
+            "removeStorage": False,
+            "sounds": [],
+            "toasts": [],
+            "confetti": False,
+            "pulseNumber": False,
+            "shakeCard": False,
+            "clearDuelSecret": False,
+            "clearGuessInput": False,
+            "focusEl": None,
+            "scrollResult": False,
+            "scrollTop": False,
+            "stopTimer": False,
+            "startTimer": False,
+            "resultShown": False,
+            "hideResultPanel": False,
+        }
+
+    def is_active(self) -> bool:
+        return self.round is not None and self.round["status"] == "active"
+
+    def effective_range(self) -> dict:
+        d = DIFFICULTIES[self.difficulty]
+        if self.mode == "survival":
+            round_no = self.round.get("survivalRound", 0) if self.round else 0
+            mx = min(10000, 50 * (2 ** min(8, round_no)))
+            return {"min": 1, "max": mx}
+        if self.mode == "daily":
+            return {"min": 1, "max": 100}
+        return {"min": d["min"], "max": d["max"]}
+
+    def add_xp(self, amount: int, effects: dict):
+        amount = max(0, math.floor(amount))
+        old_level = player_level(self.save["xp"])
+        self.save["xp"] += amount
+        self.save["totalXPEarned"] += amount
+        self.save["level"] = player_level(self.save["xp"])
+        if self.save["level"] > old_level:
+            bonus = (self.save["level"] - old_level) * 25
+            self.save["coins"] += bonus
+            self.save["totalCoinsEarned"] += bonus
+            effects["sounds"].append("level")
+            effects["toasts"].append(f"🚀 LEVEL UP! Level {self.save['level']} · +{bonus} bonus coins")
+
+    def add_coins(self, amount: int):
+        amount = max(0, math.floor(amount))
+        self.save["coins"] += amount
+        self.save["totalCoinsEarned"] += amount
+
+    def check_achievements(self, effects: dict):
+        changed = False
+        for a in ACHIEVEMENTS:
+            if a["id"] not in self.save["achievements"] and achievement_unlocked_check(a["id"], self.save):
+                self.save["achievements"].append(a["id"])
+                self.add_coins(a["reward"])
+                effects["sounds"].append("achievement")
+                effects["toasts"].append(f"🏅 Achievement unlocked: {a['name']} · +{a['reward']} coins")
+                changed = True
+        if changed:
+            effects["persist"] = True
+
+    def build_state(self, utc_date_str: str) -> dict:
+        s = self.save
+        r = self.effective_range()
+        active = self.is_active()
+        xp_into = s["xp"] % 100
+        win_rate = js_round(s["wins"] / s["played"] * 100) if s["played"] else 0
+        avg_guesses = f"{s['totalGuesses'] / s['wins']:.1f}" if s["wins"] else "—"
+
+        recent_ach = []
+        unlocked_list = [a for a in ACHIEVEMENTS if a["id"] in s["achievements"]]
+        for a in reversed(unlocked_list[-3:]):
+            recent_ach.append({"id": a["id"], "name": a["name"], "desc": a["desc"], "icon": a["icon"]})
+
+        ach_list = []
+        unlocked_count = 0
+        for a in ACHIEVEMENTS:
+            unlocked = a["id"] in s["achievements"]
+            if unlocked:
+                unlocked_count += 1
+            ach_list.append({
+                "id": a["id"],
+                "name": a["name"],
+                "desc": a["desc"],
+                "icon": a["icon"],
+                "reward": a["reward"],
+                "unlocked": unlocked,
+            })
+
+        shop_list = []
+        for item in SHOP:
+            owned = item["id"] in s["owned"]
+            if item["type"] == "theme":
+                equipped = s["equippedTheme"] == item["id"]
+            elif item["type"] == "title":
+                equipped = s["equippedTitle"] == item["name"].replace(" Title", "")
+            else:
+                equipped = False
+            shop_list.append({
+                "id": item["id"],
+                "name": item["name"],
+                "icon": item["icon"],
+                "price": item["price"],
+                "type": item["type"],
+                "desc": item["desc"],
+                "owned": owned,
+                "equipped": equipped,
+            })
+
+        mode_records = []
+        for key, val in s["modeRecords"].items():
+            best_g = val.get("bestGuesses") if isinstance(val, dict) else None
+            mode_records.append({
+                "key": key,
+                "label": key.upper(),
+                "icon": MODE_ICONS.get(key, "🎮"),
+                "wins": val.get("wins", 0) if isinstance(val, dict) else 0,
+                "played": val.get("played", 0) if isinstance(val, dict) else 0,
+                "bestGuesses": "—" if best_g is None else str(best_g),
+            })
+
+        round_view = None
+        if self.round is not None:
+            rnd = self.round
+            total_span = max(1, rnd["max"] - rnd["min"])
+            remaining_span = max(0, rnd["high"] - rnd["low"])
+            pct = 100.0 * (1.0 - remaining_span / total_span)
+            paused = bool(rnd["paused"])
+            round_view = {
+                "mode": rnd["mode"],
+                "difficulty": rnd["difficulty"],
+                "roundLabel": rnd["mode"].upper() + " · " + DIFFICULTIES[rnd["difficulty"]]["name"].upper(),
+                "status": rnd["status"],
+                "paused": paused,
+                "low": rnd["low"],
+                "high": rnd["high"],
+                "min": rnd["min"],
+                "max": rnd["max"],
+                "guessesCount": len(rnd["guesses"]),
+                "history": list(reversed(rnd["history"])),
+                "attemptLabel": f"TRIES LEFT: {rnd['remainingAttempts']}" if rnd["mode"] == "limited" else f"GUESSES: {len(rnd['guesses'])}",
+                "timerLabel": "⏱ ∞" if rnd["remainingTime"] is None else f"⏱ {max(0, rnd['remainingTime'])}s",
+                "rangeProgressPct": pct,
+                "guessDisabled": (not active) or paused,
+                "hintDisabled": (not active) or paused or (not s["settings"]["hints"]) or (self.mode == "duel"),
+                "pauseDisabled": (not active) or (rnd["mode"] not in ("time", "daily")),
+                "giveUpDisabled": (not active) or paused,
+            }
+
+        daily_done = utc_date_str in s["dailyClaimed"]
+        player_title_text = (
+            f"{s['equippedTitle']} · {s['xp']} total XP earned."
+            if self.storage_available
+            else "Storage unavailable · progress may not persist."
+        )
+
+        if self.mode == "duel" and self.round is None:
+            guess_placeholder = "Player 2: enter guess"
+        else:
+            guess_placeholder = f"Guess {r['min']}–{r['max']}"
+
+        return {
+            "currentScreen": self.current_screen,
+            "mode": self.mode,
+            "modeDescription": MODES[self.mode],
+            "difficulty": self.difficulty,
+            "duelSetupVisible": self.mode == "duel",
+            "inputRange": r,
+            "guessPlaceholder": guess_placeholder,
+            "numberDisplay": self.number_display,
+            "feedbackText": self.feedback_text,
+            "round": round_view,
+            "lastResult": self.last_result,
+            "tipText": self.tip_text,
+            "save": s,
+            "storageAvailable": self.storage_available,
+            "hud": {
+                "headerCoins": s["coins"],
+                "headerLevel": s["level"],
+                "playerLevel": str(s["level"]).zfill(2),
+                "playerXP": f"{s['xp']} XP",
+                "xpCurrent": f"{xp_into} XP",
+                "xpTarget": "100 XP",
+                "xpBarPct": xp_into,
+                "playerTitle": player_title_text,
+                "statPlayed": s["played"],
+                "statWins": s["wins"],
+                "statWinRate": f"{win_rate}%",
+                "statStreak": s["currentStreak"],
+                "soundText": "🔊 Sound" if s["settings"]["sound"] else "🔇 Sound",
+                "recentAchievements": recent_ach,
+            },
+            "dailyView": {
+                "date": utc_date_str,
+                "done": daily_done,
+                "status": "COMPLETED" if daily_done else "READY",
+                "info": (
+                    "You have already claimed today's daily reward. A new challenge arrives on the next UTC date."
+                    if daily_done
+                    else "Today's challenge is ready. You can earn the daily reward once per UTC date."
+                ),
+            },
+            "statsView": {
+                "played": s["played"],
+                "wins": s["wins"],
+                "rate": f"{win_rate}%",
+                "avg": avg_guesses,
+                "best": "—" if s["bestGuesses"] is None else str(s["bestGuesses"]),
+                "longest": s["longestStreak"],
+                "coins": s["totalCoinsEarned"],
+                "xp": s["totalXPEarned"],
+                "modeRecords": mode_records,
+            },
+            "achievementsView": {
+                "list": ach_list,
+                "barPct": unlocked_count / len(ACHIEVEMENTS) * 100.0,
+                "summary": f"{unlocked_count} of {len(ACHIEVEMENTS)} achievements unlocked.",
+            },
+            "shopView": {
+                "coins": s["coins"],
+                "list": shop_list,
+            },
+        }
+
+    def _response(self, utc_date_str: str, effects: dict, extra: dict = None) -> str:
+        payload = {"state": self.build_state(utc_date_str), "effects": effects}
+        if extra:
+            payload.update(extra)
+        return json.dumps(payload)
+
+    def init_engine(self, raw_json, storage_ok: bool, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        self.storage_available = bool(storage_ok)
+        if raw_json is not None and raw_json != "":
+            try:
+                parsed = json.loads(raw_json)
+                self.save = normalize_save(parsed)
+            except Exception:
+                self.storage_available = False
+                self.save = default_save()
+        else:
+            self.save = default_save()
+
+        if self.save["loginDate"] != utc_date_str:
+            self.save["loginDate"] = utc_date_str
+            self.add_coins(5)
+            effects["persist"] = True
+            effects["toasts"].append("Daily login bonus: +5 coins.")
+
+        if not self.storage_available:
+            effects["toasts"].append("Local storage is unavailable. Progress may not persist after closing this page.")
+
+        return self._response(utc_date_str, effects)
+
+    def set_screen(self, name: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if name not in VALID_SCREENS:
+            name = "home"
+        if self.is_active() and name not in ("home", "pause", "result"):
+            effects["toasts"].append("Pause the active round before opening another screen.")
+            return self._response(utc_date_str, effects)
+        self.current_screen = name
+        effects["scrollTop"] = True
+        return self._response(utc_date_str, effects)
+
+    def set_mode(self, new_mode: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if self.is_active():
+            effects["toasts"].append("Finish, give up, or restart the current round before changing mode.")
+            return self._response(utc_date_str, effects)
+        if new_mode in MODES:
+            self.mode = new_mode
+            if new_mode == "daily":
+                self.difficulty = "normal"
+        effects["sounds"].append("click")
+        return self._response(utc_date_str, effects)
+
+    def set_difficulty(self, new_diff: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if self.is_active():
+            effects["toasts"].append("Restart the round before changing difficulty.")
+            return self._response(utc_date_str, effects)
+        if new_diff in DIFFICULTIES:
+            self.difficulty = new_diff
+        return self._response(utc_date_str, effects)
+
+    def prepare_round(self, time_limit_val: int, duel_secret_raw: str, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        effects["stopTimer"] = True
+        r = self.effective_range()
+
+        if self.mode == "daily":
+            secret = daily_secret(utc_date_str)
+        elif self.mode == "duel":
+            raw = (duel_secret_raw or "").strip()
+            if not re.match(r"^\d+$", raw):
+                effects["toasts"].append("Player 1: enter a whole-number secret first.")
+                effects["focusEl"] = "duelSecret"
+                return self._response(utc_date_str, effects)
+            secret = int(raw)
+            if secret > MAX_SAFE_INTEGER or secret < r["min"] or secret > r["max"]:
+                effects["toasts"].append(f"Secret must be between {r['min']} and {r['max']}.")
+                return self._response(utc_date_str, effects)
+            effects["clearDuelSecret"] = True
+        else:
+            secret = random_int(r["min"], r["max"])
+
+        if self.mode == "daily" and utc_date_str in self.save["dailyClaimed"]:
+            effects["toasts"].append("Today's daily reward has already been claimed. You can still practise in Classic mode.")
+            return self._response(utc_date_str, effects)
+
+        old_survival_round = self.save["survivalStreak"] if self.mode == "survival" else 0
+        tl = int(time_limit_val) if self.mode == "time" else 0
+        rem_time = int(time_limit_val) if self.mode == "time" else None
+        max_att = 7 if self.mode == "limited" else None
+        rem_att = 7 if self.mode == "limited" else None
+
+        self.round = {
+            "mode": self.mode,
+            "difficulty": self.difficulty,
+            "min": r["min"],
+            "max": r["max"],
+            "secret": secret,
+            "guesses": [],
+            "history": [],
+            "low": r["min"],
+            "high": r["max"],
+            "status": "active",
+            "hints": 0,
+            "startedAt": now_ms,
+            "elapsed": 0,
+            "timeLimit": tl,
+            "remainingTime": rem_time,
+            "maxAttempts": max_att,
+            "remainingAttempts": rem_att,
+            "survivalRound": old_survival_round,
+            "rewardGiven": False,
+            "paused": False,
+            "pauseStarted": 0,
+            "hiddenAt": None,
+        }
+
+        if self.mode == "daily":
+            self.round["timeLimit"] = 60
+            self.round["remainingTime"] = 60
+
+        self.last_result = None
+        self.number_display = "?"
+        self.feedback_text = (
+            "Player 2's turn. Player 1 must not reveal the secret."
+            if self.mode == "duel"
+            else "Round started. Trust your logic."
+        )
+        self.current_screen = "home"
+
+        effects["hideResultPanel"] = True
+        effects["clearGuessInput"] = True
+        effects["scrollTop"] = True
+        effects["focusEl"] = "guessInput"
+        if self.round["remainingTime"]:
+            effects["startTimer"] = True
+
+        return self._response(utc_date_str, effects)
+
+    def start_daily_challenge(self, time_limit_val: int, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if self.is_active():
+            effects["toasts"].append("Finish or restart the current round first.")
+            return self._response(utc_date_str, effects)
+        self.mode = "daily"
+        self.difficulty = "normal"
+        return self.prepare_round(time_limit_val, "", now_ms, utc_date_str)
+
+    def _finish_round(self, won: bool, message: str, now_ms: int, utc_date_str: str, effects: dict):
+        rnd = self.round
+        if rnd is None or rnd["status"] != "active" or rnd["rewardGiven"]:
+            return
+        effects["stopTimer"] = True
+        rnd["status"] = "won" if won else "lost"
+        rnd["rewardGiven"] = True
+        rnd["elapsed"] = max(0, math.floor((now_ms - rnd["startedAt"]) / 1000))
+        self.number_display = str(rnd["secret"])
+        self.feedback_text = message
+
+        self.save["played"] += 1
+
+        mode_key = rnd["mode"]
+        rec = self.save["modeRecords"].get(mode_key)
+        if not isinstance(rec, dict):
+            rec = {"played": 0, "wins": 0, "bestGuesses": None}
+        else:
+            rec = {
+                "played": rec.get("played", 0),
+                "wins": rec.get("wins", 0),
+                "bestGuesses": rec.get("bestGuesses"),
+            }
+        rec["played"] += 1
+        guess_count = len(rnd["guesses"])
+        if won:
+            rec["wins"] += 1
+            if rec["bestGuesses"] is None or guess_count < rec["bestGuesses"]:
+                rec["bestGuesses"] = guess_count
+        self.save["modeRecords"][mode_key] = rec
+
+        xp_reward = 0
+        coin_reward = 0
+
+        if won:
+            self.save["wins"] += 1
+            self.save["totalGuesses"] += guess_count
+            self.save["currentStreak"] += 1
+            self.save["longestStreak"] = max(self.save["longestStreak"], self.save["currentStreak"])
+
+            if guess_count == 1:
+                self.save["perfect"] += 1
+            if rnd["hints"] == 0:
+                self.save["noHintWins"] += 1
+            if guess_count == 1 or self.save["bestGuesses"] is None or guess_count < self.save["bestGuesses"]:
+                self.save["bestGuesses"] = guess_count
+
+            base = 100 if rnd["mode"] == "daily" else 40 if rnd["mode"] == "survival" else 35 if rnd["mode"] == "duel" else 25
+            efficiency = max(0, 8 - guess_count) * 5
+            speed = max(0, math.floor(rnd["remainingTime"])) if rnd["remainingTime"] is not None else 0
+            survival_bonus = min(100, rnd["survivalRound"] * 10) if rnd["mode"] == "survival" else 0
+            xp_reward = base + efficiency + math.floor(speed / 5) + survival_bonus
+            coin_reward = max(5, math.floor(xp_reward / 4))
+
+            if rnd["mode"] == "daily":
+                if utc_date_str not in self.save["dailyClaimed"]:
+                    self.save["dailyClaimed"].append(utc_date_str)
+                    self.save["dailyWins"] += 1
+                else:
+                    xp_reward = 0
+                    coin_reward = 0
+
+            if rnd["mode"] == "survival":
+                self.save["survivalStreak"] += 1
+                self.save["bestSurvival"] = max(self.save["bestSurvival"], self.save["survivalStreak"])
+
+            if rnd["mode"] not in ("duel", "daily"):
+                if rnd["difficulty"] not in self.save["difficultiesWon"]:
+                    self.save["difficultiesWon"].append(rnd["difficulty"])
+
+            self.add_xp(xp_reward, effects)
+            self.add_coins(coin_reward)
+            effects["confetti"] = True
+            effects["sounds"].append("win")
+        else:
+            self.save["currentStreak"] = 0
+            if rnd["mode"] == "survival":
+                self.save["survivalStreak"] = 0
+            effects["sounds"].append("lose")
+
+        effects["persist"] = True
+        self.check_achievements(effects)
+
+        icon = "🏆" if won else "💥"
+        title = "VICTORY!" if won else "ROUND OVER"
+        plural = "" if guess_count == 1 else "es"
+        text = (
+            f"{message} You found {rnd['secret']} in {guess_count} guess{plural}."
+            if won
+            else f"{message} The secret number was {rnd['secret']}."
+        )
+        if won:
+            self.feedback_text = f"🏆 {message} +{xp_reward} XP · +{coin_reward} coins"
+
+        self.last_result = {
+            "won": won,
+            "mode": rnd["mode"],
+            "icon": icon,
+            "title": title,
+            "headline": "Brilliant deduction!" if won else "Every round teaches you something.",
+            "text": text,
+            "guesses": guess_count,
+            "elapsed": rnd["elapsed"],
+            "xpReward": xp_reward,
+            "coinReward": coin_reward,
+            "playAgainDisabled": rnd["mode"] == "daily" and won,
+        }
+        effects["resultShown"] = True
+        effects["scrollResult"] = True
+
+    def submit_guess(self, raw_input: str, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if not self.is_active() or self.round["paused"]:
+            return self._response(utc_date_str, effects)
+
+        rnd = self.round
+        raw = (raw_input or "").strip()
+        if raw == "":
+            self.feedback_text = "Enter a number first."
+            return self._response(utc_date_str, effects)
+        if not re.match(r"^-?\d+$", raw):
+            self.feedback_text = "Use a whole number without decimals."
+            return self._response(utc_date_str, effects)
+        value = int(raw)
+        if abs(value) > MAX_SAFE_INTEGER:
+            self.feedback_text = "That number is too large to process."
+            return self._response(utc_date_str, effects)
+        if value < rnd["min"] or value > rnd["max"]:
+            self.feedback_text = f"Choose a number from {rnd['min']} to {rnd['max']}."
+            return self._response(utc_date_str, effects)
+        if value in rnd["guesses"]:
+            self.feedback_text = "You already tried that number. Choose a different one."
+            return self._response(utc_date_str, effects)
+
+        rnd["guesses"].append(value)
+        effects["sounds"].append("guess")
+        effects["pulseNumber"] = True
+
+        if value == rnd["secret"]:
+            rnd["history"].append({"value": value, "kind": "correct", "label": "CORRECT"})
+            self.feedback_text = "🎯 Exact match! You cracked the number."
+            self.number_display = str(value)
+            effects["sounds"].append("win")
+            self._finish_round(True, "Secret number found!", now_ms, utc_date_str, effects)
+            return self._response(utc_date_str, effects)
+
+        if value < rnd["secret"]:
+            rnd["low"] = max(rnd["low"], value + 1)
+            rnd["history"].append({"value": value, "kind": "low", "label": "TOO LOW ↑"})
+            self.feedback_text = "↑ TOO LOW — aim higher."
+            effects["sounds"].append("low")
+        else:
+            rnd["high"] = min(rnd["high"], value - 1)
+            rnd["history"].append({"value": value, "kind": "high", "label": "TOO HIGH ↓"})
+            self.feedback_text = "↓ TOO HIGH — aim lower."
+            effects["sounds"].append("high")
+
+        if rnd["mode"] == "limited":
+            rnd["remainingAttempts"] -= 1
+
+        effects["clearGuessInput"] = True
+        effects["shakeCard"] = True
+
+        if rnd["mode"] == "limited" and rnd["remainingAttempts"] <= 0:
+            self._finish_round(False, "No guesses left.", now_ms, utc_date_str, effects)
+            return self._response(utc_date_str, effects)
+
+        effects["focusEl"] = "guessInput"
+        return self._response(utc_date_str, effects)
+
+    def get_hint(self, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if not self.is_active() or not self.save["settings"]["hints"] or self.mode == "duel":
+            return self._response(utc_date_str, effects)
+
+        r = self.round
+        idx = r["hints"] % 4
+        r["hints"] += 1
+
+        if idx == 0:
+            hint = f"The secret is {'even' if r['secret'] % 2 == 0 else 'odd'}."
+        elif idx == 1:
+            hint = f"The secret is {'a' if r['secret'] % 5 == 0 else 'not a'} multiple of 5."
+        elif idx == 2:
+            ref = r["guesses"][-1] if r["guesses"] else math.floor((r["low"] + r["high"]) / 2)
+            distance = abs(r["secret"] - ref)
+            if distance == 0:
+                hint = "Your last guess was correct!"
+            elif distance <= max(1, math.floor((r["high"] - r["low"]) * 0.05)):
+                hint = "The secret is extremely close to your last guess."
+            elif distance <= max(2, math.floor((r["high"] - r["low"]) * 0.2)):
+                hint = "The secret is relatively close to your last guess."
+            else:
+                hint = "The secret is far from your last guess."
+        else:
+            mid = math.floor((r["low"] + r["high"]) / 2)
+            if r["secret"] <= mid:
+                hint = f"The secret lies in the lower half: {r['low']}–{mid}."
+            else:
+                hint = f"The secret lies in the upper half: {mid + 1}–{r['high']}."
+
+        self.feedback_text = "✦ HINT: " + hint
+        effects["toasts"].append("Hint used. This round won't qualify for the no-hint achievement.")
+        return self._response(utc_date_str, effects)
+
+    def tick_timer(self, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if not self.is_active() or self.round["paused"] or self.round["remainingTime"] is None:
+            return self._response(utc_date_str, effects)
+        self.round["remainingTime"] -= 1
+        if self.round["remainingTime"] <= 0:
+            self._finish_round(False, "Time expired!", now_ms, utc_date_str, effects)
+        return self._response(utc_date_str, effects)
+
+    def handle_visibility(self, is_hidden: bool, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if not self.is_active() or not self.round.get("remainingTime"):
+            return self._response(utc_date_str, effects)
+        if is_hidden:
+            self.round["hiddenAt"] = now_ms
+        elif self.round.get("hiddenAt"):
+            elapsed = math.floor((now_ms - self.round["hiddenAt"]) / 1000)
+            self.round["remainingTime"] = max(0, self.round["remainingTime"] - elapsed)
+            self.round["hiddenAt"] = None
+            if self.round["remainingTime"] <= 0:
+                self._finish_round(False, "Time expired.", now_ms, utc_date_str, effects)
+        return self._response(utc_date_str, effects)
+
+    def pause_round(self, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if not self.is_active():
+            return self._response(utc_date_str, effects)
+        self.round["paused"] = True
+        self.current_screen = "pause"
+        effects["stopTimer"] = True
+        effects["scrollTop"] = True
+        return self._response(utc_date_str, effects)
+
+    def resume_round(self, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if not self.is_active():
+            self.current_screen = "home"
+            effects["scrollTop"] = True
+            return self._response(utc_date_str, effects)
+        self.round["paused"] = False
+        self.current_screen = "home"
+        if self.round["remainingTime"]:
+            effects["startTimer"] = True
+        effects["scrollTop"] = True
+        return self._response(utc_date_str, effects)
+
+    def give_up(self, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if self.is_active():
+            self._finish_round(False, "You ended the round.", now_ms, utc_date_str, effects)
+        return self._response(utc_date_str, effects)
+
+    def abandon_round(self, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        effects["stopTimer"] = True
+        if self.round is not None:
+            self.round["status"] = "abandoned"
+        self.current_screen = "home"
+        effects["scrollTop"] = True
+        return self._response(utc_date_str, effects)
+
+    def buy_item(self, item_id: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        item = next((x for x in SHOP if x["id"] == item_id), None)
+        if not item:
+            return self._response(utc_date_str, effects)
+        if item["id"] in self.save["owned"] or self.save["coins"] < item["price"]:
+            return self._response(utc_date_str, effects)
+        self.save["coins"] -= item["price"]
+        self.save["owned"].append(item["id"])
+        if item["type"] == "theme":
+            self.save["equippedTheme"] = item["id"]
+        elif item["type"] == "title":
+            self.save["equippedTitle"] = item["name"].replace(" Title", "")
+        effects["persist"] = True
+        effects["toasts"].append(f"{item['name']} unlocked!")
+        return self._response(utc_date_str, effects)
+
+    def precheck_buy(self, item_id: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        item = next((x for x in SHOP if x["id"] == item_id), None)
+        if not item:
+            return json.dumps({"canBuy": False, "state": self.build_state(utc_date_str), "effects": effects})
+        if item["id"] in self.save["owned"]:
+            effects["toasts"].append("You already own this item.")
+            return json.dumps({"canBuy": False, "state": self.build_state(utc_date_str), "effects": effects})
+        if self.save["coins"] < item["price"]:
+            effects["toasts"].append(f"Not enough coins. You need {item['price'] - self.save['coins']} more.")
+            return json.dumps({"canBuy": False, "state": self.build_state(utc_date_str), "effects": effects})
+        return json.dumps({"canBuy": True, "item": item, "state": self.build_state(utc_date_str), "effects": effects})
+
+    def equip_item(self, item_id: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        item = next((x for x in SHOP if x["id"] == item_id), None)
+        if not item or item["id"] not in self.save["owned"]:
+            return self._response(utc_date_str, effects)
+        if item["type"] == "theme":
+            self.save["equippedTheme"] = item["id"]
+        elif item["type"] == "title":
+            self.save["equippedTitle"] = item["name"].replace(" Title", "")
+        effects["persist"] = True
+        effects["toasts"].append(f"{item['name']} equipped.")
+        return self._response(utc_date_str, effects)
+
+    def toggle_setting(self, key: str, from_header_sound: bool, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if key not in self.save["settings"]:
+            return self._response(utc_date_str, effects)
+        self.save["settings"][key] = not self.save["settings"][key]
+        effects["persist"] = True
+        if from_header_sound:
+            if self.save["settings"]["sound"]:
+                effects["sounds"].append("click")
+        else:
+            effects["sounds"].append("click")
+        return self._response(utc_date_str, effects)
+
+    def set_theme(self, theme_id: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if theme_id not in self.save["owned"]:
+            effects["toasts"].append("Unlock this theme in the Cosmetic Lab first.")
+            return self._response(utc_date_str, effects)
+        self.save["equippedTheme"] = theme_id
+        effects["persist"] = True
+        return self._response(utc_date_str, effects)
+
+    def next_tip(self, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        options = [t for t in TIPS if t != self.tip_text]
+        self.tip_text = options[random_int(0, len(options) - 1)]
+        effects["sounds"].append("click")
+        return self._response(utc_date_str, effects)
+
+    def validate_import_json(self, text: str) -> str:
+        try:
+            parsed = json.loads(text)
+            valid = (
+                isinstance(parsed, dict)
+                and parsed.get("version") == 1
+                and not isinstance(parsed.get("version"), bool)
+                and is_finite_number(parsed.get("xp"))
+                and is_finite_number(parsed.get("coins"))
+                and isinstance(parsed.get("owned"), list)
+            )
+            if not valid:
+                return json.dumps({"valid": False})
+            return json.dumps({"valid": True, "normalized": normalize_save(parsed)})
+        except Exception:
+            return json.dumps({"valid": False})
+
+    def apply_import(self, text: str, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        effects["stopTimer"] = True
+        try:
+            parsed = json.loads(text)
+            if (
+                not isinstance(parsed, dict)
+                or parsed.get("version") != 1
+                or isinstance(parsed.get("version"), bool)
+                or not is_finite_number(parsed.get("xp"))
+                or not is_finite_number(parsed.get("coins"))
+                or not isinstance(parsed.get("owned"), list)
+            ):
+                raise ValueError("Invalid save")
+            self.save = normalize_save(parsed)
+            self.round = None
+            self.last_result = None
+            effects["persist"] = True
+            effects["toasts"].append("Save imported.")
+            return self._response(utc_date_str, effects)
+        except Exception:
+            effects["toasts"].append("Could not import that save.")
+            return self._response(utc_date_str, effects)
+
+    def reset_all_progress(self, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        effects["stopTimer"] = True
+        effects["removeStorage"] = True
+        self.save = default_save()
+        self.round = None
+        self.last_result = None
+        self.mode = "classic"
+        self.difficulty = "normal"
+        self.number_display = "?"
+        self.feedback_text = "Progress reset. Start a new adventure."
+        self.current_screen = "home"
+        effects["clearDuelSecret"] = True
+        effects["clearGuessInput"] = True
+        effects["hideResultPanel"] = True
+        effects["scrollTop"] = True
+        effects["toasts"].append("All local progress has been reset.")
+        return self._response(utc_date_str, effects)
+
+    def daily_rollover_check(self, now_ms: int, utc_date_str: str) -> str:
+        effects = self._new_effects()
+        if self.round and self.round["mode"] == "daily" and self.round["status"] == "active":
+            if self.round.get("dailyDate") and self.round["dailyDate"] != utc_date_str:
+                self._finish_round(False, "The UTC daily challenge has ended.", now_ms, utc_date_str, effects)
+        return self._response(utc_date_str, effects)
+
+
+_engine = NeonOverdriveEngine()
+
+def py_init_engine(raw_json, storage_ok, utc_date_str):
+    return _engine.init_engine(raw_json, storage_ok, utc_date_str)
+
+def py_set_screen(name, utc_date_str):
+    return _engine.set_screen(name, utc_date_str)
+
+def py_set_mode(new_mode, utc_date_str):
+    return _engine.set_mode(new_mode, utc_date_str)
+
+def py_set_difficulty(new_diff, utc_date_str):
+    return _engine.set_difficulty(new_diff, utc_date_str)
+
+def py_prepare_round(time_limit_val, duel_secret_raw, now_ms, utc_date_str):
+    return _engine.prepare_round(time_limit_val, duel_secret_raw, now_ms, utc_date_str)
+
+def py_start_daily_challenge(time_limit_val, now_ms, utc_date_str):
+    return _engine.start_daily_challenge(time_limit_val, now_ms, utc_date_str)
+
+def py_submit_guess(raw_input, now_ms, utc_date_str):
+    return _engine.submit_guess(raw_input, now_ms, utc_date_str)
+
+def py_get_hint(utc_date_str):
+    return _engine.get_hint(utc_date_str)
+
+def py_tick_timer(now_ms, utc_date_str):
+    return _engine.tick_timer(now_ms, utc_date_str)
+
+def py_handle_visibility(is_hidden, now_ms, utc_date_str):
+    return _engine.handle_visibility(is_hidden, now_ms, utc_date_str)
+
+def py_pause_round(utc_date_str):
+    return _engine.pause_round(utc_date_str)
+
+def py_resume_round(utc_date_str):
+    return _engine.resume_round(utc_date_str)
+
+def py_give_up(now_ms, utc_date_str):
+    return _engine.give_up(now_ms, utc_date_str)
+
+def py_abandon_round(utc_date_str):
+    return _engine.abandon_round(utc_date_str)
+
+def py_precheck_buy(item_id, utc_date_str):
+    return _engine.precheck_buy(item_id, utc_date_str)
+
+def py_buy_item(item_id, utc_date_str):
+    return _engine.buy_item(item_id, utc_date_str)
+
+def py_equip_item(item_id, utc_date_str):
+    return _engine.equip_item(item_id, utc_date_str)
+
+def py_toggle_setting(key, from_header_sound, utc_date_str):
+    return _engine.toggle_setting(key, from_header_sound, utc_date_str)
+
+def py_set_theme(theme_id, utc_date_str):
+    return _engine.set_theme(theme_id, utc_date_str)
+
+def py_next_tip(utc_date_str):
+    return _engine.next_tip(utc_date_str)
+
+def py_validate_import_json(text):
+    return _engine.validate_import_json(text)
+
+def py_apply_import(text, utc_date_str):
+    return _engine.apply_import(text, utc_date_str)
+
+def py_reset_all_progress(utc_date_str):
+    return _engine.reset_all_progress(utc_date_str)
+
+def py_get_save_json():
+    return json.dumps(_engine.save, indent=2)
+
+def py_get_state(utc_date_str):
+    return json.dumps({"state": _engine.build_state(utc_date_str), "effects": _engine._new_effects()})
+</script>
+
+<script>
+(() => {
+"use strict";
+
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = "neonOverdriveSave_v1";
+
+let pyodide = null;
+let pyReady = false;
+let latestState = null;
+let timerId = null;
+let toastId = null;
+let modalAction = null;
+let lastFocus = null;
+let soundContext = null;
+let toastQueue = [];
+let processingToast = false;
+
+function utcDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readLocalStorageRaw() {
+  try {
+    return { raw: localStorage.getItem(STORAGE_KEY), ok: true };
+  } catch {
+    return { raw: null, ok: false };
+  }
+}
+
+function persistSave(saveObj) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saveObj));
+  } catch {}
+}
+
+function removePersistedSave() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {}
+}
+
+function toast(message) {
+  toastQueue.push(message);
+  if (!processingToast) showNextToast();
+}
+
+function showNextToast() {
+  if (!toastQueue.length) { processingToast = false; return; }
+  processingToast = true;
+  $("toast").textContent = toastQueue.shift();
+  $("toast").classList.remove("hidden");
+  clearTimeout(toastId);
+  toastId = setTimeout(() => {
+    $("toast").classList.add("hidden");
+    processingToast = false;
+    showNextToast();
+  }, 2500);
+}
+
+function confirmModal(title, message, action, confirmText = "Confirm") {
+  lastFocus = document.activeElement;
+  $("modalTitle").textContent = title;
+  $("modalText").textContent = message;
+  $("modalConfirm").textContent = confirmText;
+  modalAction = action;
+  $("modalBackdrop").classList.remove("hidden");
+  $("modalCancel").focus();
+}
+
+function closeModal() {
+  $("modalBackdrop").classList.add("hidden");
+  modalAction = null;
+  if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+}
+
+$("modalCancel").addEventListener("click", closeModal);
+$("modalConfirm").addEventListener("click", () => {
+  const action = modalAction;
+  closeModal();
+  if (action) action();
+});
+
+$("modalBackdrop").addEventListener("click", e => {
+  if (e.target === $("modalBackdrop")) closeModal();
+});
+
+function sound(type) {
+  if (!latestState || !latestState.save.settings.sound) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    soundContext ||= new AC();
+    if (soundContext.state === "suspended") soundContext.resume().catch(() => {});
+    const presets = {
+      click: [440, .045, "sine"],
+      guess: [330, .07, "triangle"],
+      high: [190, .09, "sawtooth"],
+      low: [270, .09, "triangle"],
+      win: [660, .12, "sine"],
+      level: [880, .15, "sine"],
+      lose: [150, .2, "triangle"],
+      achievement: [740, .14, "sine"]
+    };
+    const p = presets[type] || presets.click;
+    const osc = soundContext.createOscillator();
+    const gain = soundContext.createGain();
+    osc.type = p[2];
+    osc.frequency.value = p[0];
+    gain.gain.setValueAtTime(.0001, soundContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.055, soundContext.currentTime + .012);
+    gain.gain.exponentialRampToValueAtTime(.0001, soundContext.currentTime + p[1]);
+    osc.connect(gain);
+    gain.connect(soundContext.destination);
+    osc.start();
+    osc.stop(soundContext.currentTime + p[1] + .02);
+  } catch {}
+}
+
+function confetti() {
+  if (!latestState || !latestState.save.settings.effects || latestState.save.settings.reducedMotion) return;
+  const count = 34;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti";
+    el.style.left = Math.random() * 100 + "vw";
+    el.style.background = ["#42e8ff","#9370ff","#5cffb1","#ffb86c","#ff6488"][i % 5];
+    el.style.animationDelay = (Math.random() * .6) + "s";
+    el.style.borderRadius = i % 2 ? "50%" : "2px";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+}
+
+function clearRoundTimer() {
+  if (timerId !== null) clearInterval(timerId);
+  timerId = null;
+}
+
+function startRoundTimer() {
+  clearRoundTimer();
+  if (!latestState || !latestState.round || latestState.round.status !== "active" || latestState.round.paused) return;
+  if (!latestState.round.timerLabel || latestState.round.timerLabel === "⏱ ∞") return;
+  timerId = setInterval(() => {
+    if (!pyReady || !latestState || !latestState.round || latestState.round.status !== "active" || latestState.round.paused) return;
+    runPy("py_tick_timer", Date.now(), utcDate());
+  }, 1000);
+}
+
+function applyThemeFromState(state) {
+  document.body.dataset.theme = state.save.equippedTheme;
+  document.body.dataset.effects = state.save.settings.effects ? "high" : "low";
+  document.body.classList.toggle("reduce-motion", state.save.settings.reducedMotion);
+  $("settingsTheme").value = state.save.equippedTheme;
+}
+
+function renderScreensAndControls(state) {
+  document.querySelectorAll(".screen").forEach(el => el.classList.add("hidden"));
+  $("screen-" + state.currentScreen).classList.remove("hidden");
+
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
+  $("modeDescription").textContent = state.modeDescription;
+  $("duelSetup").classList.toggle("hidden", !state.duelSetupVisible);
+  $("difficulty").value = state.difficulty;
+
+  $("guessInput").min = state.inputRange.min;
+  $("guessInput").max = state.inputRange.max;
+  $("guessInput").placeholder = state.guessPlaceholder;
+}
+
+function renderRoundArea(state, effects) {
+  const rnd = state.round;
+  $("numberDisplay").textContent = state.numberDisplay;
+  $("feedback").textContent = state.feedbackText;
+
+  if (!rnd) {
+    $("roundLabel").textContent = "ROUND READY";
+    $("timerLabel").textContent = "⏱ --";
+    $("attemptLabel").textContent = "GUESSES: 0";
+    $("rangeMin").textContent = "MIN: " + state.inputRange.min;
+    $("rangeMax").textContent = "MAX: " + state.inputRange.max;
+    $("rangeProgress").style.width = "0%";
+    $("guessInput").disabled = true;
+    $("guessButton").disabled = true;
+    $("hintButton").disabled = true;
+    $("pauseButton").disabled = true;
+    $("giveUpButton").disabled = true;
+    $("historyCount").textContent = "0 GUESSES";
+    const container = $("history");
+    container.replaceChildren();
+    const el = document.createElement("span");
+    el.className = "muted";
+    el.style.fontSize = "12px";
+    el.textContent = "Your guesses will appear here.";
+    container.appendChild(el);
+  } else {
+    $("roundLabel").textContent = rnd.roundLabel;
+    $("timerLabel").textContent = rnd.timerLabel;
+    $("attemptLabel").textContent = rnd.attemptLabel;
+    $("rangeMin").textContent = "MIN: " + rnd.low;
+    $("rangeMax").textContent = "MAX: " + rnd.high;
+    $("rangeProgress").style.width = rnd.rangeProgressPct + "%";
+
+    $("guessInput").disabled = rnd.guessDisabled;
+    $("guessButton").disabled = rnd.guessDisabled;
+    $("hintButton").disabled = rnd.hintDisabled;
+    $("pauseButton").disabled = rnd.pauseDisabled;
+    $("giveUpButton").disabled = rnd.giveUpDisabled;
+
+    const container = $("history");
+    container.replaceChildren();
+    if (!rnd.history.length) {
+      const el = document.createElement("span");
+      el.className = "muted";
+      el.style.fontSize = "12px";
+      el.textContent = "Your guesses will appear here.";
+      container.appendChild(el);
+    } else {
+      rnd.history.forEach(item => {
+        const chip = document.createElement("span");
+        chip.className = "history-chip " + item.kind;
+        chip.textContent = item.value + " · " + item.label;
+        container.appendChild(chip);
+      });
+    }
+    $("historyCount").textContent = `${rnd.guessesCount} GUESSES`;
+  }
+
+  if (effects && effects.hideResultPanel) {
+    $("resultPanel").classList.add("hidden");
+  }
+
+  if (state.lastResult && effects && effects.resultShown) {
+    const res = state.lastResult;
+    $("resultTitle").textContent = res.title;
+    $("resultIcon").textContent = res.icon;
+    $("resultHeadline").textContent = res.headline;
+    $("resultText").textContent = res.text;
+    $("resultStats").replaceChildren();
+    [
+      ["GUESSES", res.guesses],
+      ["TIME", res.elapsed + "s"],
+      ["XP", "+" + res.xpReward],
+      ["COINS", "+" + res.coinReward]
+    ].forEach(([label, value]) => {
+      const div = document.createElement("div");
+      div.className = "stat";
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      const span = document.createElement("span");
+      span.textContent = label;
+      div.append(strong, span);
+      $("resultStats").appendChild(div);
+    });
+    $("resultPanel").classList.remove("hidden");
+
+    $("fullResultIcon").textContent = res.icon;
+    $("fullResultTitle").textContent = res.title;
+    $("fullResultText").textContent = res.text;
+    $("fullResultStats").replaceChildren();
+    [
+      ["GUESSES", res.guesses],
+      ["TIME", res.elapsed + "s"],
+      ["XP EARNED", "+" + res.xpReward],
+      ["COINS EARNED", "+" + res.coinReward]
+    ].forEach(([label, value]) => {
+      const div = document.createElement("div");
+      div.className = "stat";
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      const span = document.createElement("span");
+      span.textContent = label;
+      div.append(strong, span);
+      $("fullResultStats").appendChild(div);
+    });
+
+    $("resultPlayAgain").disabled = res.playAgainDisabled;
+    $("playAgainButton").disabled = res.playAgainDisabled;
+  }
+}
+
+function renderSidebarAndSettings(state) {
+  const hud = state.hud;
+  const s = state.save;
+  $("headerCoins").textContent = hud.headerCoins;
+  $("headerLevel").textContent = hud.headerLevel;
+  $("playerLevel").textContent = hud.playerLevel;
+  $("playerXP").textContent = hud.playerXP;
+  $("xpCurrent").textContent = hud.xpCurrent;
+  $("xpTarget").textContent = hud.xpTarget;
+  $("xpBar").style.width = hud.xpBarPct + "%";
+  $("playerTitle").textContent = hud.playerTitle;
+  $("statPlayed").textContent = hud.statPlayed;
+  $("statWins").textContent = hud.statWins;
+  $("statWinRate").textContent = hud.statWinRate;
+  $("statStreak").textContent = hud.statStreak;
+  $("soundButton").textContent = hud.soundText;
+  $("tipText").textContent = state.tipText;
+
+  $("settingSound").classList.toggle("on", s.settings.sound);
+  $("settingSound").setAttribute("aria-checked", String(s.settings.sound));
+  $("settingMotion").classList.toggle("on", s.settings.reducedMotion);
+  $("settingMotion").setAttribute("aria-checked", String(s.settings.reducedMotion));
+  $("settingEffects").classList.toggle("on", s.settings.effects);
+  $("settingEffects").setAttribute("aria-checked", String(s.settings.effects));
+  $("settingConfirm").classList.toggle("on", s.settings.confirmRestart);
+  $("settingConfirm").setAttribute("aria-checked", String(s.settings.confirmRestart));
+  $("settingHints").classList.toggle("on", s.settings.hints);
+  $("settingHints").setAttribute("aria-checked", String(s.settings.hints));
+  $("settingsTheme").value = s.equippedTheme;
+
+  const recent = $("recentAchievements");
+  recent.replaceChildren();
+  if (!hud.recentAchievements.length) {
+    const el = document.createElement("p");
+    el.className = "screen-description";
+    el.textContent = "Your first achievement is waiting.";
+    recent.appendChild(el);
+  } else {
+    hud.recentAchievements.forEach(a => {
+      const el = document.createElement("div");
+      el.className = "list-item";
+      const icon = document.createElement("div");
+      icon.className = "item-icon";
+      icon.textContent = a.icon;
+      const content = document.createElement("div");
+      content.className = "item-content";
+      const strong = document.createElement("strong");
+      strong.textContent = a.name;
+      const small = document.createElement("small");
+      small.textContent = a.desc;
+      content.append(strong, small);
+      el.append(icon, content);
+      recent.appendChild(el);
+    });
+  }
+}
+
+function renderSubScreens(state) {
+  const dv = state.dailyView;
+  $("dailyDate").textContent = dv.date;
+  $("dailyStatus").textContent = dv.status;
+  $("dailyInfo").textContent = dv.info;
+  $("dailyStart").disabled = dv.done;
+
+  const sv = state.statsView;
+  $("detailPlayed").textContent = sv.played;
+  $("detailWins").textContent = sv.wins;
+  $("detailRate").textContent = sv.rate;
+  $("detailAvg").textContent = sv.avg;
+  $("detailBest").textContent = sv.best;
+  $("detailLongest").textContent = sv.longest;
+  $("detailCoins").textContent = sv.coins;
+  $("detailXP").textContent = sv.xp;
+
+  const modeContainer = $("modeRecords");
+  modeContainer.replaceChildren();
+  if (!sv.modeRecords.length) {
+    modeContainer.textContent = "Play a round to start building your records.";
+  } else {
+    sv.modeRecords.forEach(rec => {
+      const el = document.createElement("div");
+      el.className = "list-item";
+      const icon = document.createElement("div");
+      icon.className = "item-icon";
+      icon.textContent = rec.icon;
+      const content = document.createElement("div");
+      content.className = "item-content";
+      const strong = document.createElement("strong");
+      strong.textContent = rec.label;
+      const small = document.createElement("small");
+      small.textContent = `${rec.wins} wins · ${rec.played} rounds · Best: ${rec.bestGuesses} guesses`;
+      content.append(strong, small);
+      el.append(icon, content);
+      modeContainer.appendChild(el);
+    });
+  }
+
+  const av = state.achievementsView;
+  const achContainer = $("achievementList");
+  achContainer.replaceChildren();
+  av.list.forEach(a => {
+    const el = document.createElement("div");
+    el.className = "list-item achievement" + (a.unlocked ? " unlocked" : "");
+    const icon = document.createElement("div");
+    icon.className = "item-icon";
+    icon.textContent = a.icon;
+    const content = document.createElement("div");
+    content.className = "item-content";
+    const strong = document.createElement("strong");
+    strong.textContent = a.name + (a.unlocked ? " ✓" : "");
+    const small = document.createElement("small");
+    small.textContent = `${a.desc} Reward: ${a.reward} coins. ${a.unlocked ? "Unlocked" : "Locked"}.`;
+    content.append(strong, small);
+    el.append(icon, content);
+    achContainer.appendChild(el);
+  });
+  $("achievementBar").style.width = av.barPct + "%";
+  $("achievementSummary").textContent = av.summary;
+
+  const shv = state.shopView;
+  $("shopCoins").textContent = shv.coins;
+  const shopContainer = $("shopList");
+  shopContainer.replaceChildren();
+  shv.list.forEach(item => {
+    const el = document.createElement("div");
+    el.className = "list-item shop-item";
+    const icon = document.createElement("div");
+    icon.className = "item-icon";
+    icon.textContent = item.icon;
+    const content = document.createElement("div");
+    content.className = "item-content";
+    const strong = document.createElement("strong");
+    strong.textContent = item.name;
+    const small = document.createElement("small");
+    small.textContent = item.desc + ` · ${item.price} coins`;
+    content.append(strong, small);
+    const btn = document.createElement("button");
+    if (item.equipped) {
+      btn.textContent = "Equipped";
+      btn.disabled = true;
+    } else if (item.owned) {
+      btn.textContent = item.type === "effect" ? "Owned" : "Equip";
+      btn.disabled = item.type === "effect";
+      if (item.type !== "effect") {
+        btn.addEventListener("click", () => handleEquipItem(item.id));
+      }
+    } else {
+      btn.textContent = `Buy · ${item.price}`;
+      btn.addEventListener("click", () => handleBuyItem(item.id));
+    }
+    el.append(icon, content, btn);
+    shopContainer.appendChild(el);
+  });
+}
+
+function applyResponse(res) {
+  if (!res) return;
+  const { state, effects } = res;
+  latestState = state;
+
+  if (effects.removeStorage) {
+    removePersistedSave();
+  } else if (effects.persist) {
+    persistSave(state.save);
+  }
+
+  applyThemeFromState(state);
+  renderScreensAndControls(state);
+  renderRoundArea(state, effects);
+  renderSidebarAndSettings(state);
+  renderSubScreens(state);
+
+  if (effects.clearDuelSecret) $("duelSecret").value = "";
+  if (effects.clearGuessInput) $("guessInput").value = "";
+  if (effects.stopTimer) clearRoundTimer();
+  if (effects.startTimer) startRoundTimer();
+
+  if (effects.pulseNumber) {
+    $("numberDisplay").classList.remove("pulse");
+    void $("numberDisplay").offsetWidth;
+    $("numberDisplay").classList.add("pulse");
+  }
+  if (effects.shakeCard) {
+    $("gameCard").classList.remove("shake");
+    void $("gameCard").offsetWidth;
+    $("gameCard").classList.add("shake");
+  }
+  if (effects.confetti) confetti();
+  if (effects.sounds && effects.sounds.length) {
+    effects.sounds.forEach(s => sound(s));
+  }
+  if (effects.toasts && effects.toasts.length) {
+    effects.toasts.forEach(msg => toast(msg));
+  }
+  if (effects.scrollTop) {
+    window.scrollTo({ top: 0, behavior: state.save.settings.reducedMotion ? "auto" : "smooth" });
+  }
+  if (effects.scrollResult) {
+    $("resultPanel").scrollIntoView({ behavior: state.save.settings.reducedMotion ? "auto" : "smooth", block: "nearest" });
+  }
+  if (effects.focusEl && $(effects.focusEl)) {
+    $(effects.focusEl).focus({ preventScroll: effects.focusEl === "guessInput" });
+  }
+}
+
+function callPyRaw(fnName, ...args) {
+  const fn = pyodide.globals.get(fnName);
+  const raw = fn(...args);
+  fn.destroy && fn.destroy();
+  return JSON.parse(raw);
+}
+
+function runPy(fnName, ...args) {
+  const parsed = callPyRaw(fnName, ...args);
+  applyResponse(parsed);
+  return parsed;
+}
+
+async function runPyReady(fnName, ...args) {
+  await pyReadyPromise;
+  return runPy(fnName, ...args);
+}
+
+function isRoundActiveClient() {
+  return Boolean(latestState && latestState.round && latestState.round.status === "active");
+}
+
+function confirmRestartNeeded() {
+  return isRoundActiveClient() && latestState.save.settings.confirmRestart;
+}
+
+function doPrepareRound() {
+  runPyReady("py_prepare_round", Number($("timeLimit").value), $("duelSecret").value, Date.now(), utcDate());
+}
+
+document.querySelectorAll("[data-screen]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    await pyReadyPromise;
+    sound("click");
+    runPy("py_set_screen", btn.dataset.screen, utcDate());
+  });
+});
+
+document.querySelectorAll("[data-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    runPyReady("py_set_mode", btn.dataset.mode, utcDate());
+  });
+});
+
+$("difficulty").addEventListener("change", () => {
+  runPyReady("py_set_difficulty", $("difficulty").value, utcDate());
+});
+
+$("guessButton").addEventListener("click", () => {
+  runPyReady("py_submit_guess", $("guessInput").value, Date.now(), utcDate());
+});
+
+$("guessInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    runPyReady("py_submit_guess", $("guessInput").value, Date.now(), utcDate());
+  }
+});
+
+$("hintButton").addEventListener("click", () => {
+  runPyReady("py_get_hint", utcDate());
+});
+
+$("startButton").addEventListener("click", async () => {
+  await pyReadyPromise;
+  if (confirmRestartNeeded()) {
+    confirmModal("Restart round?", "Your current round will be abandoned without a reward.", doPrepareRound, "Start new round");
+  } else {
+    doPrepareRound();
+  }
+});
+
+$("restartButton").addEventListener("click", async () => {
+  await pyReadyPromise;
+  if (confirmRestartNeeded()) {
+    confirmModal("Restart round?", "Your current round will be abandoned without a reward.", doPrepareRound, "Restart");
+  } else {
+    doPrepareRound();
+  }
+});
+
+$("giveUpButton").addEventListener("click", () => {
+  runPyReady("py_give_up", Date.now(), utcDate());
+});
+
+$("pauseButton").addEventListener("click", () => {
+  runPyReady("py_pause_round", utcDate());
+});
+
+$("resumeButton").addEventListener("click", () => {
+  runPyReady("py_resume_round", utcDate());
+});
+
+$("pauseRestartButton").addEventListener("click", async () => {
+  await pyReadyPromise;
+  if (latestState.save.settings.confirmRestart) {
+    confirmModal("Restart paused round?", "Your paused round will be abandoned.", doPrepareRound, "Restart");
+  } else {
+    doPrepareRound();
+  }
+});
+
+$("pauseMenuButton").addEventListener("click", async () => {
+  await pyReadyPromise;
+  confirmModal("Leave current round?", "The active round will be abandoned without a reward.", () => {
+    runPy("py_abandon_round", utcDate());
+  }, "Leave round");
+});
+
+function handlePlayAgainClick() {
+  if (latestState && latestState.round && latestState.round.mode === "daily" && latestState.round.status === "won") {
+    toast("Today's daily reward has already been claimed. Try Classic mode.");
+    return;
+  }
+  doPrepareRound();
+}
+
+$("resultPlayAgain").addEventListener("click", handlePlayAgainClick);
+$("playAgainButton").addEventListener("click", () => {
+  if (latestState && latestState.round && latestState.round.mode === "daily" && latestState.round.status === "won") {
+    toast("Today's daily challenge is complete. Come back tomorrow!");
+    return;
+  }
+  doPrepareRound();
+});
+
+$("dailyStart").addEventListener("click", () => {
+  runPyReady("py_start_daily_challenge", Number($("timeLimit").value), Date.now(), utcDate());
+});
+
+async function handleBuyItem(itemId) {
+  await pyReadyPromise;
+  const check = callPyRaw("py_precheck_buy", itemId, utcDate());
+  applyResponse(check);
+  if (!check.canBuy) return;
+  const item = check.item;
+  confirmModal("Purchase cosmetic?", `Buy ${item.name} for ${item.price} virtual coins?`, () => {
+    runPy("py_buy_item", item.id, utcDate());
+  }, "Purchase");
+}
+
+async function handleEquipItem(itemId) {
+  await pyReadyPromise;
+  runPy("py_equip_item", itemId, utcDate());
+}
+
+function bindSwitch(id, key) {
+  $(id).addEventListener("click", () => {
+    runPyReady("py_toggle_setting", key, false, utcDate());
+  });
+}
+
+$("soundButton").addEventListener("click", () => {
+  runPyReady("py_toggle_setting", "sound", true, utcDate());
+});
+
+bindSwitch("settingSound", "sound");
+bindSwitch("settingMotion", "reducedMotion");
+bindSwitch("settingEffects", "effects");
+bindSwitch("settingConfirm", "confirmRestart");
+bindSwitch("settingHints", "hints");
+
+$("settingsTheme").addEventListener("change", () => {
+  runPyReady("py_set_theme", $("settingsTheme").value, utcDate());
+});
+
+$("tipButton").addEventListener("click", () => {
+  runPyReady("py_next_tip", utcDate());
+});
+
+$("exportButton").addEventListener("click", async () => {
+  await pyReadyPromise;
+  const fn = pyodide.globals.get("py_get_save_json");
+  const jsonText = fn();
+  fn.destroy && fn.destroy();
+  const blob = new Blob([jsonText], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "neon-overdrive-save.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("Save exported.");
+});
+
+$("importButton").addEventListener("click", () => $("importFile").click());
+
+$("importFile").addEventListener("change", async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    await pyReadyPromise;
+    const text = await file.text();
+    const check = callPyRaw("py_validate_import_json", text);
+    if (!check.valid) throw new Error("Invalid save format");
+    confirmModal("Import saved progress?", "This replaces the current local progress. Export your current save first if you want a backup.", () => {
+      runPy("py_apply_import", text, utcDate());
+    }, "Import");
+  } catch {
+    toast("That file is not a valid NEON OVERDRIVE save.");
+  }
+  e.target.value = "";
+});
+
+$("resetDataButton").addEventListener("click", async () => {
+  await pyReadyPromise;
+  confirmModal("Reset all progress?", "This permanently clears your local game progression, coins, achievements, and settings. Export a backup first if needed.", () => {
+    runPy("py_reset_all_progress", utcDate());
+  }, "Reset everything");
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if (!$("modalBackdrop").classList.contains("hidden")) {
+      closeModal();
+      return;
+    }
+    if (latestState && latestState.currentScreen === "pause") {
+      $("resumeButton").click();
+      return;
+    }
+    if (isRoundActiveClient() && (e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT" && e.target.tagName !== "TEXTAREA")) {
+      if (latestState.round.mode === "time" || latestState.round.mode === "daily") $("pauseButton").click();
+    }
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!pyReady || !isRoundActiveClient() || !latestState.round.timerLabel || latestState.round.timerLabel === "⏱ ∞") return;
+  runPy("py_handle_visibility", Boolean(document.hidden), Date.now(), utcDate());
+});
+
+async function initPythonBackend() {
+  pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/" });
+  const pyCode = $("python-game-engine").textContent;
+  await pyodide.runPythonAsync(pyCode);
+  const { raw, ok } = readLocalStorageRaw();
+  runPy("py_init_engine", raw, ok, utcDate());
+  pyReady = true;
+  document.body.dataset.pyReady = "true";
+}
+
+const pyReadyPromise = initPythonBackend().catch(err => {
+  console.error("Failed to initialize Python game engine:", err);
+  toast("Failed to initialize Python runtime. Please check your internet connection.");
+});
+})();
+</script>
+</body>
+</html>
